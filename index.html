@@ -1634,7 +1634,6 @@ function draw(){
   button(B-41,'START RUN',start)
   secondary(M-74,B-77,148,'BOSS PRACTICE',unlockPractice)
   pix(['..xxx..','.x...x.','.x...x.','xxxxxxx','xxx.xxx','xxx.xxx','xxxxxxx'],M-62,B-68,{x:gold})
-  for(let i=0;i<practiceRequired;i++)box(M-29+i*10,B-57,8,2,i<practiceClicks?gold:'#655378')
  }
  if(mode==='play'&&banner>0){
   let title=duel?bosses[chapter()]:'WAVE '+wave
