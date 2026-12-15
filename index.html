@@ -501,7 +501,7 @@ const bosses=['JEROME','SEAMUS','ERNIE']
 const themes=['#ff6670','#46e3ff','#ffb636']
 const chapter=()=>Math.floor((wave-1)/10)
 const stage=()=>1+(wave-1)%10
-let duel,entry,banner,pendingElite,bonus,defeated,pack,healingOrbs
+let duel,entry,banner,pendingElite,bonus,defeated,pack,healingOrbs,practice
 const projectileScale=1.54
 const xpCost=level=>round(18+5*Math.pow(level-1,1.23))
 function enemy(type,x,y){
@@ -518,11 +518,13 @@ function setupWave(){
  left=total=11+Math.ceil(stage()*.95)+chapter()*5
  banner=1.25
 }
-function reset(){
- mode='ready';mob=[];drops=[];stick=null;wave=1;kills=elapsed=0;bonus=false
+function reset(waveNumber=1){
+ practice=null
+ mode='ready';mob=[];drops=[];stick=null;wave=waveNumber;kills=elapsed=0;bonus=false
  p={x:M,y:110+(B-110)*.49,hp:100,max:100,type:0,face:1,level:1,xp:0,need:xpCost(1),speed:78,timer:0,period:.36,dmg:12,ifr:0,dash:0,cd:0,count:1,pierce:0,mag:40,burst:0,pulse:0,powers:{}}
  p.picked=new Set();p.contact=0;p.feedback=0;healingOrbs=0
  setupWave()
+ if(wave!==1)return
  for(let [a,b,t] of [[.12,.32,1],[.31,.18,2],[.68,.23,1],[.89,.38,2],[.23,.67,2],[.78,.74,1],[.08,.9,1],[.94,.92,2]])enemy(t,W*a,111+(B-111)*b)
  left-=mob.length;next=2
 }
@@ -1257,6 +1259,27 @@ function drawPerk(pool){
  let roll=rand()*pool.reduce((sum,q)=>sum+weight(q),0)
  return pool.find(q=>(roll-=weight(q))<0)
 }
+function preparePractice(index,build=null){
+ reset(10*(index+1))
+ mode='practice'
+ left=total=0;pendingElite=false;duel=true;banner=0
+ const [min,max]=[[3,7],[7,11],[10,15]][index]
+ const count=build?.length??(min+Math.floor(rand()*(max-min+1)))
+ practice={index,build:[]}
+ for(let i=0;i<count;i++){
+  // Mix in pitcher upgrades to keep even the smallest practice builds viable.
+  const pool=i%3===0?perks.slice(0,3):perks
+  const perk=build?build[i]:drawPerk(pool.filter(q=>q[0]!=='SHELL MAGNET'&&(!q[4]||q[4]<=wave)&&(!q[3]||q[3]())))
+  practice.build.push(perk);p.picked.add(perk);perk[2]()
+ }
+ p.level=count+1;p.need=xpCost(p.level);p.hp=p.max
+ sound('select')
+}
+function fightPractice(){
+ const {index,build}=practice
+ preparePractice(index,build)
+ mode='play';entry=.8;banner=.8;sound('boss')
+}
 function level(reward=false){
  bonus=reward
  if(!reward){
@@ -1380,7 +1403,7 @@ function update(dt){
   return true
  })
  fx=fx.filter(q=>{q.life-=dt;if(!q.ring&&!q.crack){if(q.beer)q.vy+=390*dt;q.x+=dt*q.vx;q.y+=dt*q.vy}return q.life>0})
- if(cleared&&wave===30&&duel){mode='win';stick=null;sound('win')}
+ if(cleared&&duel&&(practice||wave===30)){mode='win';stick=null;sound('win')}
  else if(cleared)resolveWave()
  else if(p.xp>=p.need)level()
 }
@@ -1393,15 +1416,58 @@ function region(x,y,w,h,action,title=''){
  buttons.push({inside,action,title})
  return inside(mouse.x,mouse.y)
 }
-function button(y,s,action){
- let w=s.length*12+40,x=M-w/2
- let on=region(x,y,w,27,action)
+function button(y,s,action,mid=M){
+ let w=s.length*12+40,x=mid-w/2
+ let on=region(x,y,w,27,action,s)
  y-=on?1:0
  panel(x,y,w,28,'#a4481b')
  box(x,y,w,24,on?'#ffe266':'#ffc145');box(x,y,w,2,'#ffffa2')
  box(x+2,y+2,2,19,'#ffde62')
  pix(['x....','xx...','xxx..','xxxx.','xxx..','xx...','x....'],x+10,y+5,{x:black},2)
- label(s,M+7,y+6,black,2)
+ label(s,mid+7,y+6,black,2)
+}
+function secondary(x,y,w,s,action){
+ const on=region(x,y,w,28,action,s)
+ panel(x+2,y+2,w-4,23,on?'#493458':'#241d37',on?white:'#826797')
+ label(s,x+w/2,y+10,on?white:aqua)
+}
+function practiceMenu(){
+ const {index,build}=practice
+ const y=round(H/2)-127
+ panel(M-138,y-5,276,268,'#1b142b','#795477')
+ label('BOSS PRACTICE',M,y+4,gold,2)
+ for(let i=0;i<3;i++){
+  const x=M+(i-1)*88,k=themes[i]
+  const over=region(x-42,y+25,84,92,()=>{if(i!==index)preparePractice(i)},bosses[i])
+  panel(x-39,y+28,78,85,i===index?'#453047':'#100e1c',i===index?k:over?white:'#483c5e')
+  label('WAVE '+10*(i+1),x,y+33,k)
+  c.save();c.translate(x,y+96);c.scale(.6,.6)
+  actor({type:10+i,x:0,y:0,boss:true,hp:1,max:1,face:i===2?-1:1})
+  c.restore()
+  label(bosses[i],x,y+102,i===index?white:k)
+ }
+ label(build.length+' UPGRADES',M,y+123,aqua)
+ const rows=[...p.picked]
+ rows.forEach((q,i)=>{
+  const x=M-126+130*(i%2),top=y+137+Math.floor(i/2)*11
+  label(q[0],x,top,white,1,-1)
+  const n=build.filter(r=>r===q).length
+  if(n>1)label('X'+n,x+111,top,gold,1,1)
+ })
+ secondary(M-128,y+225,65,'BACK',reset)
+ secondary(M-56,y+225,76,'REROLL',()=>preparePractice(index))
+ button(y+225,'FIGHT',fightPractice,M+78)
+}
+function practiceResult(){
+ const y=round(H/2),paused=mode==='pause'
+ panel(M-125,y-90,250,180,'#1b142b','#795477')
+ label(bosses[practice.index]+' / PRACTICE',M,y-79,themes[practice.index])
+ label(paused?'PAUSED':mode==='win'?'BOSS DEFEATED':'KNOCKED OUT',M,y-60,gold,2)
+ label(practice.build.length+' UPGRADES   '+Math.floor(elapsed)+'S',M,y-35,white)
+ button(y-14,paused?'RESUME':'RETRY',paused?pause:fightPractice)
+ secondary(M-103,y+23,99,'BOSS SELECT',()=>preparePractice(practice.index,practice.build))
+ secondary(M+4,y+23,99,'REROLL',()=>preparePractice(practice.index))
+ secondary(M-103,y+56,206,'MAIN MENU',reset)
 }
 function hud(){
  let compact=W<420
@@ -1412,7 +1478,7 @@ function hud(){
  box(27,5,width,6,'#3f243d');box(27,5,fill,6,'#ff3150');box(27,5,fill,2,'#ff7e75')
  for(let i=1;i<10;i++)box(27+width*i/10,5,1,6,black)
  label(p.hp+' / '+p.max,27,14,white,1,-1)
- label('WAVE '+wave+'/30',M,4,gold)
+ label(practice?'PRACTICE':'WAVE '+wave+'/30',M,4,gold)
  let boss=mob.find(e=>e.boss)
  if(boss){
   let w=compact?72:112
@@ -1420,7 +1486,8 @@ function hud(){
   box(M-w/2,15,w*boss.hp/boss.max,5,boss.enraged?gold:pink)
   box(M,15,1,5,black)
   if(boss.cast&&mode==='play')castLabel(boss.cast,M,27)
- }else if(stage()===10)label(duel?'BOSS INBOUND':(total-defeated)+' CREW LEFT',M,14,themes[chapter()])
+ }else if(practice)label(bosses[practice.index],M,14,themes[chapter()])
+ else if(stage()===10)label(duel?'BOSS INBOUND':(total-defeated)+' CREW LEFT',M,14,themes[chapter()])
  else for(let i=0;i<10;i++)box(M-34+i*7,15,5,4,i<stage()?themes[chapter()]:'#554055')
  let sx=W-(compact?79:99)
  pix(['..xxx..','.xxxxx.','xxxxxxx','x..x..x','x..x..x','.xx.xx.','..xxx..'],sx,6,{x:white},2)
@@ -1434,10 +1501,19 @@ function hud(){
  }
  box(0,B,W,H-B,black);box(0,B,W,1,'#614158')
  let xpWidth=compact?W-137:W-154
- if(compact){
+ if(practice){
+  label(practice.build.length+' UPGRADES',10,B+(compact?15:5),aqua,1,-1)
+  label(Math.floor(elapsed)+'S',compact?10:W-75,B+(compact?33:5),white,1,compact?-1:1)
+ }else if(compact){
   label('LV '+p.level,9,B+10,aqua,1,-1)
   label(p.xp+'/'+p.need,W-128,B+10,white,1,1)
   box(9,B+25,xpWidth,6,'#332a46');box(9,B+25,xpWidth*Math.min(1,p.xp/p.need),6,aqua)
+ }else{
+  label('LV '+p.level,7,B+5,aqua,1,-1)
+  box(43,B+6,xpWidth,5,'#332a46');box(43,B+6,xpWidth*Math.min(1,p.xp/p.need),5,aqua)
+  label(p.xp+'/'+p.need,W-106,B+5,white,1,-1)
+ }
+ if(compact){
   let x=W-117,y=H-55,w=113,h=53
   let on=region(x-4,y-4,w+8,h+5,dash,'Dash')
   panel(x,y,w,h,on?'#fff08a':'#ffcf48',black)
@@ -1448,9 +1524,6 @@ function hud(){
   label('DASH',x+64,y+25,white,2)
   pix(['x..x..','.x..x.','..x..x','.x..x.','x..x..'],x+22,y+27,{x:gold},2)
  }else{
-  label('LV '+p.level,7,B+5,aqua,1,-1)
-  box(43,B+6,xpWidth,5,'#332a46');box(43,B+6,xpWidth*Math.min(1,p.xp/p.need),5,aqua)
-  label(p.xp+'/'+p.need,W-106,B+5,white,1,-1)
   let on=region(W-61,B-4,61,21,dash,'Dash')
   panel(W-57,B+4,49,9,on?'#604634':'#392c40')
   box(W-57,B+4,49*clamp(1-p.cd/2.3,0,1),9,gold)
@@ -1500,6 +1573,13 @@ function finalBoss(e){
 }
 function draw(){
  buttons=[]
+ if(mode==='practice'){
+  box(0,0,W,26,black)
+  c.drawImage(bg,0,0)
+  box(0,0,W,H,'#100c21bb')
+  practiceMenu()
+  return updateCursor()
+ }
  c.save()
  if(p.shake>0)c.translate(round(13*p.shake*Math.sin(T*92)),round(12*p.shake*Math.cos(T*117)))
  c.drawImage(bg,0,0)
@@ -1540,7 +1620,10 @@ function draw(){
  }else if(!f.crack)box(f.x,f.y,2,2,f.k)
  c.restore()
  if(stick){c.strokeStyle=white;c.beginPath();c.arc(stick.ox,stick.oy,16,0,7);c.stroke();box(stick.x-3,stick.y-3,6,6,white)}
- if(mode==='ready')button(B-41,'START RUN',start)
+ if(mode==='ready'){
+  button(B-41,'START RUN',start)
+  secondary(M-74,B-77,148,'BOSS PRACTICE',()=>preparePractice(0))
+ }
  if(mode==='play'&&banner>0){
   let title=duel?bosses[chapter()]:'WAVE '+wave
   panel(M-77,40,154,35,black)
@@ -1550,7 +1633,8 @@ function draw(){
  let y=round(H/2)
  if(!['play','ready'].includes(mode)){
   box(0,26,W,B-26,'#100c21bb')
-  if(mode==='pick'){
+  if(practice)practiceResult()
+  else if(mode==='pick'){
    label(bonus?'BOSS REWARD':'LEVEL UP!',M,y-86,gold,2)
    choices.forEach(([s,t],i)=>{
     let j=y-60+i*48
@@ -1566,6 +1650,9 @@ function draw(){
   }
  }
  hud()
+ updateCursor()
+}
+function updateCursor(){
  let hover=buttons.find(b=>b.inside(mouse.x,mouse.y))
  canvas.style.cursor=hover?'pointer':'default'
  canvas.title=hover?.title||''
@@ -1580,12 +1667,17 @@ onkeydown=e=>{
  let k=e.key.toLowerCase()
  if(e.repeat)return
  keys[k]=true;sound('unlock')
- if(k==='escape'||k==='p')pause()
+ if(k==='b'&&mode==='ready')preparePractice(0)
+ else if(mode==='practice'&&['1','2','3'].includes(k))preparePractice(+k-1)
+ else if(k==='r'&&practice&&mode!=='play')preparePractice(practice.index)
+ else if(k==='escape'&&mode==='practice')reset()
+ else if(k==='escape'||k==='p')pause()
  else if(k==='m')toggle()
  else if(mode==='pick'&&['1','2','3'].includes(k))choose(+k-1)
  else if(k===' '||k==='enter'){
   if(mode==='play')dash()
   else if(mode==='pause')pause()
+  else if(practice)fightPractice()
   else if(mode!=='pick')start()
  }
 }
@@ -1608,6 +1700,8 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointercancel=canvas.onpointerup=e=>{if(stick?.id===e.pointerId)stick=null}
 onresize=fit;fit()
+if(location.hash==='#practice')preparePractice(0)
+onhashchange=()=>{if(location.hash==='#practice'&&mode==='ready')preparePractice(0)}
 let prev=0
 function frame(now){
  let dt=Math.min(.06,(now-prev)/1000);prev=now

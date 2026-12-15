@@ -21,3 +21,11 @@ Regular enemies and chargers gain 30% more HP after each boss. Healing orbs have
 Once you take a power-up, it has half its original selection weight for the rest of that run. A second pick keeps the same reduced weight.
 
 Each boss uses an ultimate at half health. Move diagonally out of Jerome's cross, then move horizontally or vertically out of the second strike. Take the clear channel through Seamus's wave. Against Ernie, slip between the feathers and leave the marked landing zones before Sunfall.
+
+## Boss Practice
+
+[Open Boss Practice](https://filip701.github.io/Clam-Survivor/#practice) or choose **Boss Practice** on the title screen. Pick Jerome (3-7 upgrades), Seamus (7-11), or Ernie (10-15). Each roll gives you full health and a random mix of upgrades available by that wave. Shell Magnet is excluded because there's no crew loot to collect.
+
+Use **Reroll** for a new count and mix, then **Fight** to face the boss alone. After a win or loss, **Retry** keeps your exact upgrades. Practice ends after one boss and has no effect on regular runs.
+
+On a keyboard, press B on the title screen, 1-3 to select a boss, R to reroll, and Enter or Space to fight. Escape returns from boss selection to the title screen.
