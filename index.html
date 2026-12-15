@@ -467,8 +467,10 @@ function fit(){
  // Give the player a fresh warning when the arena changes shape.
  danger=[];fx=[];p.powers.bolts=[]
  for(let e of mob)if(!e.charger&&(e.cast||e.rush>0)){
-  if(e.cast?.ultimate)e.ultimateReady=true
-  else if(!e.cast?.throwing)e.turn--
+  if(e.cast&&!e.cast.throwing){
+   if(e.boss)e.retryUltimate=e.cast.ultimate
+   if(!e.cast.ultimate)e.turn--
+  }
   e.cast=null;e.rush=e.wind=0;e.cool=.35
  }
  if(mob.some(e=>e.charger))lineUp(true)
@@ -502,13 +504,17 @@ const themes=['#ff6670','#46e3ff','#ffb636']
 const chapter=()=>Math.floor((wave-1)/10)
 const stage=()=>1+(wave-1)%10
 let duel,entry,banner,pendingElite,bonus,defeated,pack,healingOrbs,practice
+let practiceClicks=0
+const practiceRequired=6
 const projectileScale=1.54
 const xpCost=level=>round(18+5*Math.pow(level-1,1.23))
 function enemy(type,x,y){
  const charger=type>=13,boss=type>=10&&!charger,elite=type<10&&type%3===0,fast=type<10&&type%3===2
  const hp=round((17+wave*1.95+wave*wave*.105)*(fast?.77:1))
- const max=boss?[6500,11500,19500][chapter()]:elite?hp*16:round(hp*1.3**chapter())
- mob.push({type,x,y,boss,elite,charger,max,hp:max,r:boss?17:elite?12:8,phase:rand()*6,face:x<M?1:-1,
+ const max=boss?[6500,11500,15600][chapter()]:elite?hp*16:round(hp*1.3**chapter())
+ // Seamus and Ernie share pursuit speed and attack timing.
+ const pace=boss?Math.min(chapter(),1):chapter()
+ mob.push({type,x,y,boss,elite,charger,pace,max,hp:max,r:boss?17:elite?12:8,phase:rand()*6,face:x<M?1:-1,
   cool:boss?.75:.25,throwIn:.5+rand()*1.25,flash:0,rush:0,wind:0,turn:0,recover:0})
 }
 function setupWave(){
@@ -519,7 +525,7 @@ function setupWave(){
  banner=1.25
 }
 function reset(waveNumber=1){
- practice=null
+ practice=null;practiceClicks=0
  mode='ready';mob=[];drops=[];stick=null;wave=waveNumber;kills=elapsed=0;bonus=false
  p={x:M,y:110+(B-110)*.49,hp:100,max:100,type:0,face:1,level:1,xp:0,need:xpCost(1),speed:78,timer:0,period:.36,dmg:12,ifr:0,dash:0,cd:0,count:1,pierce:0,mag:40,burst:0,pulse:0,powers:{}}
  p.picked=new Set();p.contact=0;p.feedback=0;healingOrbs=0
@@ -837,12 +843,13 @@ function burst(x,y,color,n=18,v=94){
 }
 const ultimates=['BAR BUSTER','HIGH SEAS','SOLAR ECLIPSE']
 function cast(e,a,throwing=false,follow=false){
- const ultimate=follow||!!e.ultimateReady
+ // Reuse a move interrupted by rotation. Only new boss attacks get a roll.
+ const ultimate=follow||(e.retryUltimate??(e.boss&&!throwing&&e.hp<e.max/2&&rand()<.2))
+ e.retryUltimate=null
  const name=follow?(e.type===10?'AFTERSHOCK':'SUNFALL'):throwing?'TOSS':ultimate?ultimates[chapter()]:moves[e.type][e.turn++%moves[e.type].length]
  const color=themes[chapter()]
- const time=throwing?.46:follow?1.18:ultimate?1.65:e.elite?.96:(e.enraged?.89:1)-chapter()*.055
+ const time=throwing?.46:follow?1.18:ultimate?1.65:e.elite?.96:(e.enraged?.89:1)-e.pace*.055
  const q={name,color,throwing,ultimate,follow,remain:time,time,x:e.x,y:e.y,a,points:[],lanes:[],rays:[]}
- e.ultimateReady=false
  const spot=(x,y,r)=>q.points.push({x,y,r})
  const lane=(x,y,a,len,r)=>q.lanes.push({x,y,a,len,r})
  const rays=(n,gap,angle)=>{for(let i=0;i<n;i++)q.rays.push(angle+(i-(n-1)/2)*gap)}
@@ -958,7 +965,7 @@ function fire(e,q){
    danger[danger.length-1].life=l.len/(151*projectileScale)+.04
   }
  }else if(name==='CHARGE'||name==='RUSH'||name==='SPUR KICK'){
-  e.impact=q;e.rushSpeed=e.type===12?426:334
+  e.impact=q;e.rushSpeed=334
   e.rush=q.lanes[0].len/e.rushSpeed
  }else if(name==='HOT ORDERS'){
   const target=q.points[0]
@@ -987,8 +994,8 @@ function fire(e,q){
   p.shake=.22
   if(!q.follow){cast(e,q.a,false,true);return}
  }
- e.cast=null;e.wind=0;e.recover=q.throwing?.14:q.ultimate?1.05:e.boss?.4-.07*chapter():.4
- if(!q.throwing)e.cool=e.elite?3.1:(e.enraged?1.05:1.5)-chapter()*.25
+ e.cast=null;e.wind=0;e.recover=q.throwing?.14:q.ultimate?1.05:e.boss?.4-.07*e.pace:.4
+ if(!q.throwing)e.cool=e.elite?3.1:(e.enraged?1.05:1.5)-e.pace*.25
 }
 function tryThrow(e,a,d,dt){
  if(e.boss||(e.throwIn-=dt)>0)return false
@@ -1002,9 +1009,9 @@ function chase(e,dt){
  if(e.charger){e.flash-=dt;return}
  let d=hyp(e.x-p.x,e.y-p.y),a=Math.atan2(p.y-e.y,p.x-e.x)
  let fast=e.type%3===2
- let s=(e.boss?45+chapter()*7:e.elite?32:fast?39:26)+chapter()*5+stage()*.75
+ let s=(e.boss?45+e.pace*12:(e.elite?32:fast?39:26)+chapter()*5)+stage()*.75
  e.flash-=dt
- if(e.boss&&!e.enraged&&e.hp<=e.max/2){e.enraged=e.ultimateReady=true;burst(e.x,e.y-18,gold,35)}
+ if(e.boss&&!e.enraged&&e.hp<=e.max/2){e.enraged=true;burst(e.x,e.y-18,gold,35)}
  let rushing=e.rush>0
  if(rushing){
   a=e.aim;s=Math.min(e.rushSpeed,e.rush*e.rushSpeed/dt);e.rush-=dt
@@ -1020,7 +1027,7 @@ function chase(e,dt){
  }else if(e.recover>0){e.recover-=dt;s=0}
  else if(e.boss||e.elite){
   e.cool-=dt
-  if(e.ultimateReady||e.cool<=0){cast(e,a);s=0}
+  if(e.cool<=0){cast(e,a);s=0}
   else if(tryThrow(e,a,d,dt))s=0
   else if(d<44)s*=.6
  }else if(tryThrow(e,a,d,dt))s=0
@@ -1258,6 +1265,9 @@ function drawPerk(pool){
  const weight=q=>p.picked.has(q)?1:2
  let roll=rand()*pool.reduce((sum,q)=>sum+weight(q),0)
  return pool.find(q=>(roll-=weight(q))<0)
+}
+function unlockPractice(){
+ if(mode==='ready'&&++practiceClicks===practiceRequired)preparePractice(0)
 }
 function preparePractice(index,build=null){
  reset(10*(index+1))
@@ -1622,7 +1632,9 @@ function draw(){
  if(stick){c.strokeStyle=white;c.beginPath();c.arc(stick.ox,stick.oy,16,0,7);c.stroke();box(stick.x-3,stick.y-3,6,6,white)}
  if(mode==='ready'){
   button(B-41,'START RUN',start)
-  secondary(M-74,B-77,148,'BOSS PRACTICE',()=>preparePractice(0))
+  secondary(M-74,B-77,148,'BOSS PRACTICE',unlockPractice)
+  pix(['..xxx..','.x...x.','.x...x.','xxxxxxx','xxx.xxx','xxx.xxx','xxxxxxx'],M-62,B-68,{x:gold})
+  for(let i=0;i<practiceRequired;i++)box(M-29+i*10,B-57,8,2,i<practiceClicks?gold:'#655378')
  }
  if(mode==='play'&&banner>0){
   let title=duel?bosses[chapter()]:'WAVE '+wave
@@ -1667,8 +1679,7 @@ onkeydown=e=>{
  let k=e.key.toLowerCase()
  if(e.repeat)return
  keys[k]=true;sound('unlock')
- if(k==='b'&&mode==='ready')preparePractice(0)
- else if(mode==='practice'&&['1','2','3'].includes(k))preparePractice(+k-1)
+ if(mode==='practice'&&['1','2','3'].includes(k))preparePractice(+k-1)
  else if(k==='r'&&practice&&mode!=='play')preparePractice(practice.index)
  else if(k==='escape'&&mode==='practice')reset()
  else if(k==='escape'||k==='p')pause()
@@ -1682,12 +1693,16 @@ onkeydown=e=>{
  }
 }
 onkeyup=e=>keys[e.key.toLowerCase()]=false
-onblur=()=>{keys={};if(mode==='play')pause()}
+onblur=()=>{keys={};practiceClicks=0;if(mode==='play')pause()}
 function point(e){return {x:e.clientX*W/innerWidth,y:e.clientY*H/innerHeight}}
 canvas.onpointerdown=e=>{
  sound('unlock')
  let {x,y}=point(e)
  let btn=buttons.find(b=>b.inside(x,y))
+ if(mode==='ready'){
+  if(btn?.action!==unlockPractice||e.button!==0)practiceClicks=0
+  if(e.button!==0)return
+ }
  if(btn)btn.action()
  else if(mode==='play'){
   canvas.setPointerCapture(e.pointerId)
@@ -1700,8 +1715,6 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointercancel=canvas.onpointerup=e=>{if(stick?.id===e.pointerId)stick=null}
 onresize=fit;fit()
-if(location.hash==='#practice')preparePractice(0)
-onhashchange=()=>{if(location.hash==='#practice'&&mode==='ready')preparePractice(0)}
 let prev=0
 function frame(now){
  let dt=Math.min(.06,(now-prev)/1000);prev=now
