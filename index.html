@@ -656,7 +656,7 @@ var {newPerks,tickPerks,onPitcher,drawPerks}=(()=>{
  function state(){
   let s=p.powers??={}
   if(!s.r){
-   s.r=[0,0,0,0,0,0];s.guard=s.snack=0;p.shield=0
+   s.r=[0,0,0,0,0,0];s.snack=0
   }
   if(s.wave!==wave){
    Object.assign(s,{wave,t:0,fries:[],sauce:[],bolts:[],heal:0,charge:0,shell:0,fry:0,spill:0,burn:0})
@@ -667,17 +667,20 @@ var {newPerks,tickPerks,onPitcher,drawPerks}=(()=>{
   return [
    ['SHELL SWIRL','ORBITING SHELLS'],
    ['STORM BREW','HITS CHAIN LIGHTNING'],
-   ['PEARL GUARD','RECHARGING SHIELD'],
+   null,
    ['RICO FRIES','BOUNCING HOT FRIES'],
    ['FIRE DIP','BURNING SAUCE PUDDLES'],
    ['SNACK BREAK','HEAL 6 HP PER 6 SECS']
-  ].map(([name,desc],i)=>[name,desc,()=>{
+  ].map((perk,i)=>{
+   if(!perk)return null
+   const [name,desc]=perk
+   return [name,desc,()=>{
    let s=state()
    if(s.r[i]>=3)return
    s.r[i]++
-   if(i===2){p.shield=1;s.guard=0}
    if(i===5&&s.r[i]===1)s.snack=6
-  },()=>state().r[i]<3,i<3?11:21])
+   },()=>state().r[i]<3,i<3?11:21]
+  }).filter(Boolean)
  }
  function nearest(x,y,skip=[],range=Infinity){
   let target
@@ -715,13 +718,9 @@ var {newPerks,tickPerks,onPitcher,drawPerks}=(()=>{
   }
  }
  function tickPerks(dt){
-  let s=state(),[shell,storm,guard,fries,sauce,snack]=s.r
+  let s=state(),[shell,storm,,fries,sauce,snack]=s.r
   s.t+=dt;s.heal=max(0,s.heal-dt)
   s.bolts=s.bolts.filter(b=>(b.life-=dt)>0)
-  if(guard){
-   if(p.shield>0)s.guard=13-3*guard
-   else if((s.guard-=dt)<=0){p.shield=1;s.guard=13-3*guard}
-  }
   if(snack&&(s.snack-=dt)<=0){
    s.snack+=6
    if(p.hp>0&&p.hp<p.max){p.hp=min(p.max,p.hp+6*snack);s.heal=1}
@@ -799,13 +798,6 @@ var {newPerks,tickPerks,onPitcher,drawPerks}=(()=>{
     }
    }
    return
-  }
-  if(p.shield>0){
-   for(let i=0;i<100;i++){
-    let a=i*PI/50,r=26+sin(T*4+a*3)
-    box(p.x+r*cos(a)-1,p.y-21+(r+3)*sin(a),2,2,(i+round(T*15))%25<5?white:i%3?aqua:blue)
-   }
-   pix(['..w..','..w..','wwwww','..w..','..w..'],p.x-20,p.y-43+sin(T*5)*2,pal)
   }
   for(let q of s.fries){
    for(let i=1;i<5;i++)box(q.x-q.vx*i*.012,q.y-q.vy*i*.012,2,2,i%2?gold:orange)
@@ -1335,7 +1327,6 @@ function hurt(d,attack){
  // One damage event per volley, independent of other attackers and touch cooldown.
  if(attack)attack.spent=true
  p.contact=.85;p.feedback=.54
- if(p.shield>0){p.shield=0;p.notice='BLOCK';burst(p.x,p.y-16,aqua);sound('dash');return}
  p.notice='-'+Math.min(p.hp,d)
  p.hp=Math.max(0,p.hp-d);dust(p,pink);sound('hurt')
  if(!p.hp){mode='lose';sound('lose');stick=null}
