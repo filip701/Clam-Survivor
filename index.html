@@ -517,8 +517,8 @@ function sign(){
 const portrait=["............000000000............","...........01111111110...........","..........0100000000010..........",".........012222222222210.........",".........002333232333200.........","........32445353435354423........","........36245554245554233........","........32224462224442223........","........32222224442222223........","........32242222222422223........","........32224444444222223........","........32222222222422223........","........32222222222422223........",".......3322224224222422233.......","......375322224424442223573......",".....38575322222222222357553.....","....3855575322222222235755553....","...385555575332222233575555553...","..38555355575732223757555385553..","..35555355557557375575555385553..",".3855583555555553555555553855553.",".3855583755555553555555573855553.","355588355555555753555555583855553","333333555555555553555555558333333","355538555555555553555555555835553","333338555555555553555555555833333",".3223855555555575355555555583223.",".3223855555555555355555555583223.",".3223855555555555355555555583223.",".3222385555555578355555555832223.","..322238555555558355555558322233.","..32223388888888838888888332223..","...322393333333aaa333333393223...","....3339999999999999999999333....",".......b99999999999999999b.......",".......b9999999cbb9999999b.......",".......b99999999b99999999b.......",".......b99999999b99999999b.......",".......b99999999b99999999b.......",".......b99999999b99999999b.......",".......b99999999b99999999b.......",".......bbbbbbbbbbbbbbbbbbb.......",".......3ddddddddedddddddd3.......","......edddddddddeddddddddde......","......eeeeeeeeeeeeeeeeeeeee......"], inkColors={"0":"#580f06","1":"#9e2311","2":"#ffb79e","3":"#2b2d2a","4":"#63493c","5":"#ffffff","6":"#3d1f1d","7":"#5c615a","8":"#b7b7b7","9":"#204816","e":"#370003","d":"#670006","a":"#ff9022","b":"#14340f","c":"#0a2806"}
 let p,mob,shots,drops,danger,fx,wave,kills,total,left,next,age,elapsed,keys={},stick=null,choices,delay
 const crews=['STREET CREW','SHORE LEAVE','LUNCH RUSH']
-const bosses=['JEROME','SEAMUS','ERNIE']
-const themes=['#ff6670','#46e3ff','#ffb636']
+const bosses=['JEROME','SEAMUS','ERNIE','MEG']
+const themes=['#ff6670','#46e3ff','#ffb636','#ff81bc']
 const chapter=()=>Math.floor((wave-1)/10)
 const stage=()=>1+(wave-1)%10
 let duel,entry,banner,pendingElite,bonus,defeated,pack,healingOrbs,practice,meg
@@ -1777,10 +1777,10 @@ function unlockPractice(){
  if(mode==='ready'&&++practiceClicks===practiceRequired)preparePractice(0)
 }
 function preparePractice(index,build=null){
- reset(10*(index+1))
+ reset(Math.min(30,10*(index+1)))
  mode='practice'
  left=total=0;pendingElite=false;duel=true;banner=0
- const [min,max]=[[3,7],[7,11],[10,15]][index]
+ const [min,max]=[[3,7],[7,11],[10,15],[10,15]][index]
  const count=build?.length??(min+Math.floor(rand()*(max-min+1)))
  practice={index,build:[]}
  for(let i=0;i<count;i++){
@@ -1795,7 +1795,9 @@ function preparePractice(index,build=null){
 function fightPractice(){
  const {index,build}=practice
  preparePractice(index,build)
- mode='play';entry=.8;banner=.8;sound('boss')
+ mode='play'
+ if(index===3)return startMeg()
+ entry=.8;banner=.8;sound('boss')
 }
 function level(reward=false){
  bonus=reward
@@ -1971,13 +1973,14 @@ function practiceMenu(){
  const y=round(H/2)-127
  panel(M-138,y-5,276,268,'#1b142b','#795477')
  label('BOSS PRACTICE',M,y+4,gold,2)
- for(let i=0;i<3;i++){
-  const x=M+(i-1)*88,k=themes[i]
-  const over=region(x-42,y+25,84,92,()=>{if(i!==index)preparePractice(i)},bosses[i])
-  panel(x-39,y+28,78,85,i===index?'#453047':'#100e1c',i===index?k:over?white:'#483c5e')
-  label('WAVE '+10*(i+1),x,y+33,k)
+ for(let i=0;i<bosses.length;i++){
+  const x=M+(i-1.5)*66,k=themes[i]
+  const over=region(x-32,y+25,64,92,()=>{if(i!==index)preparePractice(i)},bosses[i])
+  panel(x-29,y+28,58,85,i===index?'#453047':'#100e1c',i===index?k:over?white:'#483c5e')
+  label(i===3?'SECRET':'WAVE '+10*(i+1),x,y+33,k)
   c.save();c.translate(x,y+96);c.scale(.6,.6)
-  actor({type:10+i,x:0,y:0,boss:true,hp:1,max:1,face:i===2?-1:1})
+  if(i===3)drawMeg({x:0,y:0,face:-1,stride:0,recover:0})
+  else actor({type:10+i,x:0,y:0,boss:true,hp:1,max:1,face:i===2?-1:1})
   c.restore()
   label(bosses[i],x,y+102,i===index?white:k)
  }
@@ -2208,7 +2211,7 @@ onkeydown=e=>{
  let k=e.key.toLowerCase()
  if(e.repeat)return
  keys[k]=true;sound('unlock')
- if(mode==='practice'&&['1','2','3'].includes(k))preparePractice(+k-1)
+ if(mode==='practice'&&['1','2','3','4'].includes(k))preparePractice(+k-1)
  else if(k==='r'&&practice&&mode!=='play')preparePractice(practice.index)
  else if(k==='escape'&&mode==='practice')reset()
  else if(k==='escape'||k==='p')pause()

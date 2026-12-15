@@ -26,8 +26,8 @@ Below half health, each boss has a 20% chance to use its ultimate on each new at
 
 Click or tap **Boss Practice** six times in a row on the title screen. Clicking elsewhere resets the count. Returning to the title screen locks practice again.
 
-Pick Jerome (3-7 upgrades), Seamus (7-11), or Ernie (10-15). Each roll gives you full health and a random mix of upgrades available by that wave. Shell Magnet is excluded because there's no crew loot to collect.
+Pick Jerome (3-7 upgrades), Seamus (7-11), Ernie (10-15), or Meg (10-15). Each roll gives you full health and a random mix of upgrades available by that wave. Shell Magnet is excluded because there's no crew loot to collect.
 
 Use **Reroll** for a new count and mix, then **Fight** to face the boss alone. After a win or loss, **Retry** keeps your exact upgrades. Practice ends after one boss and has no effect on regular runs.
 
-Once inside, press 1-3 to select a boss, R to reroll, and Enter or Space to fight. Escape returns from boss selection to the title screen.
+Once inside, press 1-4 to select a boss, R to reroll, and Enter or Space to fight. Escape returns from boss selection to the title screen.
