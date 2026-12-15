@@ -1542,55 +1542,18 @@ function player(){
  let bob=walking?Math.abs(step):Number(Math.sin(T*3)>0)
  let release=p.arm&&p.period-p.timer<.115
  c.save();c.translate(round(p.x),round(p.y));c.scale(release?p.arm:p.face,1)
- const colors={k:black,m:'#783522',n:'#3b2527',s:'#ffc18e',h:'#ffdbac',p:'#d93477',r:'#ec3b55',w:white,b:'#356eae',d:'#24456f',g:'#adb5b8'}
- const rows=[
-  '.............kkkkkkk.............',
-  '..........kkpppppppppkk..........',
-  '.........kpppppppppppppk.........',
-  '........kpppppppppppppppk........',
-  '.......kmmmmmmmmmmmmmmmmmk.......',
-  '......kmmssssssssssssssmmmk......',
-  '.....kmmssssssssssssssssssmmk.....',
-  '.....kmsskkwwkksssskkwwkkssmk.....',
-  '.....kmsskwkwwksssskwkwwksssmk.....',
-  '......ksskkkkkksssskkkkkksssk......',
-  '......kssssssskksskssssssssk......',
-  '.......kssssssrrrrrrssssssk.......',
-  '........ksssssswwwwssssssk........',
-  '.........kksssssssssskk...........',
-  '...........kkksssskkk..............',
-  '............kmmmmmmk...............',
-  '.......kkkkkkkwwwwwkkkkkkk..........',
-  '.....kkpppppppppppppppppppkk........',
-  '....kpppppppppppppppppppppppk.......',
-  '...kpppppppppppppppppppppppppk......',
-  '...kpppppppppppppppppppppppppk......',
-  '..kpppppppppppppppppppppppppppk.....',
-  '..kpppppppppppppppppppppppppppk.....',
-  '...kpppppppppppppppppppppppppk......',
-  '....kpppppppppppppppppppppppk........',
-  '.....kkwwwwwwwwwwwwwwwwwwwkk.........',
-  '........kkbbbbbbbbbbbbbbbkk...........',
-  '.......kbbbbbbbbbbbbbbbbbbbk..........',
-  '.......kbbbbbbbbbbbbbbbbbbbk..........',
-  '.......kbbbbbbbbbbbbbbbbbbbk..........',
-  '......kbbbbbbbbbbbbbbbbbbbbb k.........',
-  '......kbbbbbbbbbbbbbbbbbbbbb k.........',
-  '......kbbbbbbbbbbbbbbbbbbbbb k.........',
-  '......kkkbbbbbbbbbbbbbbbbbkkk..........',
-  '.....kggggkkkk........kkkkggggk.........',
-  '....kggggggggk......kggggggggk........',
-  '....kkkkkkkkkk......kkkkkkkkkk........'
- ]
- rows.forEach((row,j)=>{
-  row=[...row].filter(ch=>ch!==' ').join('')
-  const left=-Math.floor(row.length/2)
-  if(j>=29){
-   const split=17
-   pix([row.slice(0,split)],left,j-45-bob-Math.max(0,step),colors)
-   pix([row.slice(split)],left+split,j-45-bob+Math.min(0,step),colors)
-  }else pix([row],left,j-45-bob,colors)
- })
+ for(let j=0;j<45;j++){
+  let row=portrait[j]
+  if(release&&j>=22&&j<34)row=row.slice(0,j<29?28:27)
+  if(j<36)pix([row],-16,j-45-bob,inkColors)
+  else{
+   pix([row.slice(0,16)],-16,j-45-Math.max(0,step),inkColors)
+   pix([row.slice(16)],0,j-45+Math.min(0,step),inkColors)
+  }
+ }
+ if(release){
+  pix(['.......3333','...333322223','333535322223','555535322223','55553533333','3333333'],10,-24-bob,inkColors)
+ }else if(mode==='ready'||p.timer<.07) pitcher(17,-18-bob,-.12)
  if(release){
   pix(['.......3333','...333322223','333535322223','555535322223','55553533333','3333333'],10,-24-bob,inkColors)
  }else if(mode==='ready'||p.timer<.07) pitcher(17,-18-bob,-.12)
