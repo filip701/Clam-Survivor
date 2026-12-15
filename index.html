@@ -384,8 +384,8 @@ function label(s,x,y,k=white,z=1,align=0){
 function pix(rows,x,y,p,z=1){rows.forEach((r,j)=>[...r].forEach((a,i)=>{if(p[a])box(x+i*z,y+j*z,z,z,p[a])}))}
 function fit(){
  let old=W,oldBottom=B,ratio=innerWidth/innerHeight
- H=round(Math.max(254,Math.min(740,Math.max(250/ratio,Math.sqrt(124000/ratio)))))
- W=round(H*ratio);M=round(W/2);B=H-(W<352?49:17)
+ H=round(Math.max(306,Math.min(900,Math.max(300/ratio,Math.sqrt(182000/ratio)))))
+ W=round(H*ratio);M=round(W/2);B=H-(W<420?59:17)
  canvas.width=bg.width=W;canvas.height=bg.height=H;c.imageSmoothingEnabled=false
  let back=bg.getContext('2d');back.translate(0,26);drawBar(back,W,H-26)
  if(!old||mode==='ready'){reset();return}
@@ -397,7 +397,9 @@ function fit(){
  // Give the player a fresh warning when the arena changes shape.
  danger=[];fx=[];p.powers.bolts=[]
  for(let e of mob)if(e.cast||e.rush>0){
-  e.cast=null;e.rush=e.wind=0;e.turn--;e.cool=.35
+  if(e.cast?.ultimate)e.ultimateReady=true
+  else if(!e.cast?.throwing)e.turn--
+  e.cast=null;e.rush=e.wind=0;e.cool=.35
  }
 }
 function sign(){
@@ -428,23 +430,24 @@ const bosses=['THE HEAVY','CAPTAIN PEG','THE ROOSTER']
 const themes=['#ff6670','#46e3ff','#ffb636']
 const chapter=()=>Math.floor((wave-1)/10)
 const stage=()=>1+(wave-1)%10
-let duel,entry,banner,pendingElite,bonus
+let duel,entry,banner,pendingElite,bonus,defeated
+const xpCost=level=>round(18+5*Math.pow(level-1,1.23))
 function enemy(type,x,y){
  const boss=type>=10,elite=!boss&&type%3===0,fast=type%3===2
- const hp=round((13+wave*1.55+wave*wave*.085)*(fast?.77:1))
- const max=boss?[5000,8500,14500][chapter()]:elite?hp*16:hp
+ const hp=round((17+wave*1.95+wave*wave*.105)*(fast?.77:1))
+ const max=boss?[6500,11500,19500][chapter()]:elite?hp*16:hp
  mob.push({type,x,y,boss,elite,max,hp:max,r:boss?17:elite?12:8,phase:rand()*6,face:x<M?1:-1,
-  cool:boss?.75:elite?.25:1.6+rand()*2,flash:0,rush:0,wind:0,turn:0,recover:0})
+  cool:boss?.75:.25,throwIn:.65+rand()*1.55,flash:0,rush:0,wind:0,turn:0,recover:0})
 }
 function setupWave(){
- duel=false;entry=0;next=.4;age=0;shots=[];danger=[];fx=[]
+ duel=false;defeated=0;entry=0;next=stage()===10?0:.4;age=0;shots=[];danger=[];fx=[]
  pendingElite=stage()>=6
  left=total=11+Math.ceil(stage()*.95)+chapter()*5
  banner=1.25
 }
 function reset(){
  mode='ready';mob=[];drops=[];stick=null;wave=1;kills=elapsed=0;bonus=false
- p={x:M,y:110+(B-110)*.49,hp:100,max:100,type:0,face:1,level:1,xp:0,need:6,speed:78,timer:0,period:.36,dmg:12,ifr:0,dash:0,cd:0,count:1,pierce:0,mag:40,burst:0,pulse:0,powers:{}}
+ p={x:M,y:110+(B-110)*.49,hp:100,max:100,type:0,face:1,level:1,xp:0,need:xpCost(1),speed:78,timer:0,period:.36,dmg:12,ifr:0,dash:0,cd:0,count:1,pierce:0,mag:40,burst:0,pulse:0,powers:{}}
  setupWave()
  for(let [a,b,t] of [[.12,.32,1],[.31,.18,2],[.68,.23,1],[.89,.38,2],[.23,.67,2],[.78,.74,1],[.08,.9,1],[.94,.92,2]])enemy(t,W*a,111+(B-111)*b)
  left-=mob.length;next=2
@@ -467,7 +470,7 @@ function sendCrew(dt){
   }
  }else if(left&&(next-=dt)<=0){
   let base=chapter()*3
-  let n=Math.min(left,wave===1?1:stage()>6?3:2)
+  let n=Math.min(left,stage()===10&&left===total?5:wave===1?1:stage()>6?3:2)
   for(let i=0;i<n;i++){
    if(pendingElite&&left<=Math.ceil(total*.67)){
     spawn(base+3);pendingElite=false
@@ -478,6 +481,7 @@ function sendCrew(dt){
  }
 }
 function resolveWave(){
+ if(left||mob.length||entry||defeated!==total)return
  if(p.xp>=p.need){level();return}
  shots=[];danger=[];p.cd=0
  if(stage()===10&&!duel){
@@ -682,14 +686,36 @@ function burst(x,y,color,n=18,v=94){
   fx.push({x,y,k:i%4?color:white,vx:l*Math.cos(a),vy:l*Math.sin(a),life:.19+rand()*.21})
  }
 }
-function cast(e,a){
- const name=moves[e.type][e.turn++%moves[e.type].length],color=themes[chapter()]
- const time=(e.enraged?.89:1.02)+(e.elite?.12:0)
- const q={name,color,remain:time,time,x:e.x,y:e.y,a,points:[],lanes:[],rays:[]}
+const ultimates=['FLOOR BREAKER','HIGH SEAS','SOLAR PLUMAGE']
+function cast(e,a,throwing=false){
+ const ultimate=!!e.ultimateReady
+ const name=throwing?'TOSS':ultimate?ultimates[chapter()]:moves[e.type][e.turn++%moves[e.type].length]
+ const color=themes[chapter()]
+ const time=throwing?.58:ultimate?1.65:(e.enraged?.85:.98)+(e.elite?.12:0)
+ const q={name,color,throwing,ultimate,remain:time,time,x:e.x,y:e.y,a,points:[],lanes:[],rays:[]}
+ e.ultimateReady=false
  const spot=(x,y,r)=>q.points.push({x,y,r})
  const lane=(x,y,a,len,r)=>q.lanes.push({x,y,a,len,r})
  const rays=(n,gap,angle)=>{for(let i=0;i<n;i++)q.rays.push(angle+(i-(n-1)/2)*gap)}
  switch(name){
+  case 'TOSS':
+   q.kind=['mug','anchor','fries'][chapter()]
+   rays(e.elite?3:1,.28,a)
+   break
+  case 'FLOOR BREAKER':
+   // A cross of ruptures, centered where the player stood at windup.
+   lane(0,p.y,0,W,23);lane(p.x,110,Math.PI/2,B-110,23)
+   break
+  case 'HIGH SEAS':{
+   // A wave washes down the room, with a single open channel nearby.
+   let gap=clamp(p.x+(p.x>M?-1:1)*76,38,W-38)
+   for(let x=7;x<W+6;x+=14)if(Math.abs(x-gap)>35)lane(x,110,Math.PI/2,B-110,8)
+   q.gap=gap
+   break
+  }
+  case 'SOLAR PLUMAGE':
+   for(let i=0;i<16;i++)q.rays.push(a+i*Math.PI/8)
+   break
   case 'CHARGE':case 'RUSH':{
    const dx=Math.cos(a),dy=Math.sin(a)
    const edgeX=dx>0?W-e.r-e.x:e.x-e.r,edgeY=dy>0?B-3-e.y:e.y-111
@@ -724,21 +750,34 @@ function cast(e,a){
   case 'MAELSTROM':spot(p.x,p.y,39);break
   case 'DIVING PECK':spot(clamp(p.x,18,W-18),clamp(p.y,112,B-5),37);break
  }
- e.cast=q;e.wind=time;e.aim=a;sound('select')
+ e.cast=q;e.wind=time;e.aim=a
+ if(!throwing)sound(ultimate?'boss':'select')
 }
 function fire(e,q){
  let {x,y,color,name}=q
- let dmg=e.elite?14:18+chapter()*2
- function missile(x,y,a,s,kind,r){
-  danger.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,kind,r,color,dmg,life:5})
-  burst(x,y,color,8,55)
+ let dmg=q.ultimate?32+chapter()*2:q.throwing?(e.elite?12:7)+chapter():e.elite?14:18+chapter()*2
+ function missile(x,y,a,s,kind,r,wait=0){
+  danger.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,kind,r,color,dmg,life:6,wait})
+  if(!q.ultimate)burst(x,y,color,8,55)
  }
  function ring(x,y,s,stop){
   danger.push({x,y,color,ring:3,v:s,stop,dmg,life:4})
  }
- sound('dash')
- if(name==='CHARGE'||name==='RUSH'){
-  e.rush=q.lanes[0].len/240
+ if(!q.throwing)sound(q.ultimate?'boss':'dash')
+ if(q.throwing){
+  for(let a of q.rays)missile(x,y,a,87+chapter()*9,q.kind,6)
+ }else if(name==='FLOOR BREAKER'){
+  for(let l of q.lanes){
+   for(let i=0;i<l.len;i+=18)burst(l.x+i*Math.cos(l.a),l.y+i*Math.sin(l.a),color,6,120)
+   if(Math.abs(l.a?p.x-l.x:p.y-l.y)<l.r)hurt(dmg)
+   fx.push({...l,crack:true,life:.58})
+  }
+ }else if(name==='HIGH SEAS'){
+  for(let l of q.lanes)missile(l.x,l.y,l.a,175,'swirl',8)
+ }else if(name==='SOLAR PLUMAGE'){
+  for(let j=0;j<3;j++)for(let a of q.rays)missile(x,y,a+j*Math.PI/16,138,'feather',7,j*.38)
+ }else if(name==='CHARGE'||name==='RUSH'){
+  e.rush=q.lanes[0].len/278
  }else if(name==='HOT ORDERS'){
   const target=q.points[0]
   burst(target.x,target.y,color,30,135)
@@ -761,18 +800,27 @@ function fire(e,q){
    for(let i=0;i<6;i++)missile(s.x,s.y,Math.PI*i/3,68,name==='MAELSTROM'?'swirl':'shell',6)
   }
  }
- burst(e.x,e.y,color,18)
- e.cast=null;e.wind=0;e.recover=.46;e.cool=e.elite?3.4:e.enraged?1.18:1.75
+ burst(e.x,e.y,color,q.ultimate?48:q.throwing?5:18)
+ e.cast=null;e.wind=0;e.recover=q.throwing?.14:q.ultimate?1.15:.4
+ if(!q.throwing)e.cool=e.elite?3.1:e.enraged?1.05:1.5
+}
+function tryThrow(e,a,d,dt){
+ if(e.boss||(e.throwIn-=dt)>0)return false
+ e.throwIn=1.6+rand()*1.8
+ if(d<42||d>265||rand()>(e.elite?.65:.26+chapter()*.05))return false
+ if(mob.filter(f=>f.cast?.throwing).length>=3)return false
+ cast(e,a,true)
+ return true
 }
 function chase(e,dt){
  let d=hyp(e.x-p.x,e.y-p.y),a=Math.atan2(p.y-e.y,p.x-e.x)
  let fast=e.type%3===2
- let s=(e.boss?31:e.elite?24:fast?32:20)+chapter()*4+stage()*.65
+ let s=(e.boss?45:e.elite?32:fast?39:26)+chapter()*5+stage()*.75
  e.flash-=dt
- if(e.boss&&!e.enraged&&e.hp<e.max/2){e.enraged=true;sound('boss');burst(e.x,e.y-18,gold,35)}
+ if(e.boss&&!e.enraged&&e.hp<=e.max/2){e.enraged=e.ultimateReady=true;burst(e.x,e.y-18,gold,35)}
  let rushing=e.rush>0
  if(rushing){
-  a=e.aim;s=Math.min(240,e.rush*240/dt);e.rush-=dt
+  a=e.aim;s=Math.min(278,e.rush*278/dt);e.rush-=dt
   dust(e,themes[chapter()],3)
  }else if(e.cast){
   let q=e.cast
@@ -785,18 +833,11 @@ function chase(e,dt){
  }else if(e.recover>0){e.recover-=dt;s=0}
  else if(e.boss||e.elite){
   e.cool-=dt
-  if(e.cool<=0){cast(e,a);s=0}
+  if(e.ultimateReady||e.cool<=0){cast(e,a);s=0}
+  else if(tryThrow(e,a,d,dt))s=0
   else if(d<44)s*=.6
- }else{
-  a+=Math.sin(age*3+e.phase)*(fast?.48:.19)
-  if(!fast&&e.type>3&&d<120){
-   e.cool-=dt
-   if(e.cool<=0){
-    danger.push({x:e.x,y:e.y,vx:Math.cos(a)*68,vy:Math.sin(a)*68,kind:e.type===4?'swirl':'fries',r:6,color:themes[chapter()],life:3,dmg:10})
-    e.cool=4
-   }
-  }
- }
+ }else if(tryThrow(e,a,d,dt))s=0
+ else a+=Math.sin(age*3+e.phase)*(fast?.48:.19)
  e.face=Math.cos(a)>0?1:-1
  e.x+=Math.cos(a)*dt*s;e.y+=Math.sin(a)*dt*s
  if(!e.boss&&!e.cast&&!rushing)for(let f of mob)if(f!==e){
@@ -807,6 +848,7 @@ function chase(e,dt){
  if((rushing||!e.cast&&e.recover<=0)&&hyp(e.x-p.x,e.y-p.y)<e.r+5)hurt(e.boss?23:e.elite?16:10+chapter())
 }
 function hazard(q,dt){
+ if(q.wait>0){q.wait-=dt;return true}
  q.life-=dt
  if(q.life<=0)return false
  if(q.ring){
@@ -820,6 +862,7 @@ function hazard(q,dt){
 }
 
 const icons={
+ mug:['.wwwwww..','wgwggwwkk','kggogkkwk','kwgggk.wk','kwgggkkwk','kogggkkk.','kwwwwk...','.kkkk....'],
  anchor:['...kkk...','...kwk...','...ktk...','.kkwwwkk.','...kwk...','k..kwk..k','wkkkwkkkw','.wwwwwww.','...kwk...','....k....'],
  fries:['.w..w.g..','.g.wg.gw.','wggggggg.','ggggggggg','krrrrrrrk','krrogoork','krrgggrrk','.krrrrrk.','..kkkkk..'],
  barrel:['..kkkkk..','.kgggggk.','kwwwwwwwk','kgogogogk','kgogogogk','kgogogogk','kwwwwwwwk','.kgggggk.','..kkkkk..'],
@@ -840,10 +883,30 @@ function circle(x,y,r,color,w=1,fill){
  c.lineWidth=w;c.strokeStyle=color;c.stroke();c.restore()
 }
 function warnings(){
+ for(let f of fx)if(f.crack){
+  c.save();c.translate(f.x,f.y);c.rotate(f.a);c.globalAlpha=f.life/.58
+  for(let x=0;x<f.len;x+=3){
+   let y=round(6*Math.sin(x*.34)+4*Math.sin(x*.14))
+   box(x,y-8,4,16,black);box(x,y-5,4,10,pink);box(x,y-2,4,4,gold)
+  }
+  c.restore()
+ }
  for(let e of mob){
   const q=e.cast
   if(!q)continue
   let u=1-q.remain/q.time,k=q.color
+  if(q.gap){
+   box(0,110,W,B-110,'#177bc066')
+   box(q.gap-27,110,54,B-110,'#51f9ec38')
+   for(let side of [-1,1])box(q.gap+side*27,110,2,B-110,aqua)
+   for(let l of q.lanes){
+    let y=111+u*11+Math.sin(l.x*.07+T*8)*4
+    box(l.x-7,110,14,y-102,'#1267ac')
+    box(l.x-7,y+4,14,4,k);box(l.x-7,y+6,9,3,white)
+    for(let j=0;j<4;j++)box(l.x,110+(j*61+T*64)%(B-110),1,9,'#b9efffa8')
+   }
+   continue
+  }
   for(let l of q.lanes){
    c.save();c.translate(l.x,l.y);c.rotate(l.a)
    box(0,-l.r,l.len,l.r*2,'#fe254739')
@@ -876,7 +939,9 @@ function warnings(){
   }
   for(let a of q.rays){
    c.save();c.translate(q.x,q.y);c.rotate(a)
-   for(let j=14;j<152;j+=9)box(j,-1,4,2,j<152*u?k:'#fff6c480')
+   let len=q.throwing?Math.min(265,hyp(p.x-q.x,p.y-q.y)+30):q.ultimate?220:152
+   for(let j=14;j<len;j+=9)box(j,-1,4,2,j<len*u?k:'#fff6c480')
+   if(q.ultimate)token('feather',36+16*u,0,.78,2)
    if(q.name==='ANCHORS')token('anchor',18+20*u,0,T*5,2)
    c.restore()
   }
@@ -884,6 +949,7 @@ function warnings(){
 }
 function missiles(){
  for(let q of danger){
+  if(q.wait>0)continue
   if(q.ring){
    circle(q.x,q.y,q.ring,q.color,4)
    circle(q.x,q.y,q.ring,white)
@@ -892,6 +958,10 @@ function missiles(){
     box(q.x+Math.cos(a)*q.ring,q.y+Math.sin(a)*q.ring,3,3,gold)
    }
   }else{
+   if(q.kind==='swirl'&&q.r===8){
+    box(q.x-8,q.y-22,16,22,'#1572bedb')
+    box(q.x-8,q.y-3,16,5,white)
+   }
    for(let i=1;i<6;i++)box(q.x-q.vx*.023*i,q.y-q.vy*.023*i-4,3,3,i%2?q.color:white)
    token(q.kind,q.x,q.y-4,q.kind==='feather'?Math.atan2(q.vy,q.vx)+.78:T*6,q.r>8?2:1)
   }
@@ -905,7 +975,14 @@ function drawFoe(e){
    let angle=i*6.28/13+T*5,r=(e.boss?39:27)*(1-u*.6)
    box(e.x+r*Math.cos(angle),e.y-e.r+r*Math.sin(angle),2,3,i%2?q.color:white)
   }
-  if(q.name==='DIVING PECK'){
+  if(q.ultimate){
+   let leap=round((e.type===10?56:18)*Math.sin(u*Math.PI))
+   for(let i=0;i<24;i++){
+    let a=i*Math.PI/12+T*4,r=46+7*Math.sin(T*10+i)
+    box(e.x+r*Math.cos(a),e.y-leap-24+r*Math.sin(a),3,5,i%2?q.color:white)
+   }
+   c.translate(round(3*Math.cos(T*33)*u),-leap)
+  }else if(q.name==='DIVING PECK'){
    let f=clamp((u-.2)/.8,0,1)
    c.translate(0,round(-58*Math.sin(f*Math.PI)))
   }else if(q.name==='QUAKE'||q.name==='TRIPLE SLAM'){
@@ -919,12 +996,16 @@ function drawFoe(e){
  else if(e.type===12)rooster(e)
  else crew(e)
  c.restore()
- if(q&&!e.boss)castLabel(q,clamp(e.x,44,W-44),Math.max(28,e.y-59))
+ if(q?.throwing){
+  let x=clamp(e.x+e.face*12,10,W-10),y=e.y-(e.elite?51:44)
+  token(q.kind,x,y,-.7+u,2)
+  box(x-8,y-13,16,2,black);box(x-8,y-13,16*u,2,q.color)
+ }else if(q&&!e.boss)castLabel(q,clamp(e.x,44,W-44),Math.max(28,e.y-59))
 }
 function castLabel(q,x,y){
- let w=q.name.length*6+6
- panel(x-w/2,y,w,12,black)
- label(q.name,x,y+1,q.color)
+ let title=(q.ultimate?'ULTIMATE / ':'')+q.name,w=title.length*6+6
+ panel(x-w/2,y,w,12,black,q.ultimate?gold:black)
+ label(title,x,y+1,q.color)
  box(x-w/2,y+10,w*(1-q.remain/q.time),2,q.color)
 }
 
@@ -946,7 +1027,7 @@ function level(reward=false){
  bonus=reward
  if(!reward){
   p.xp-=p.need;p.level++
-  p.need=round(6+2*Math.pow(p.level-1,1.23))
+  p.need=xpCost(p.level)
  }
  mode='pick';stick=null;delay=.22;sound('level')
  let pool=perks.filter(q=>reward?q[4]===wave:(!q[4]||q[4]<=wave)&&(!q[3]||q[3]()))
@@ -973,6 +1054,7 @@ function hit(e,d){
  if(e.hp<=0)return
  e.hp-=d;e.flash=.09
  if(e.hp<=0){
+  if(!e.boss)defeated++
   kills++;sound('kill');dust(e,gold,10)
   drops.push({x:clamp(e.x,9,W-9),y:clamp(e.y,112,B-6),heal:rand()<.045})
  }else sound('hit')
@@ -1014,7 +1096,7 @@ function update(dt){
   for(let i=0;i<p.count;i++){
    let e=sorted[i%sorted.length]
    let x=p.x+17*p.arm,y=p.y-24
-   shots.push({x,y,target:e,volley,seen:[],life:2,spin:p.arm,range:hyp(e.x-x,e.y-e.r-3-y)})
+   shots.push({x,y,target:e,volley,seen:[],life:3.5,spin:p.arm,range:hyp(e.x-x,e.y-e.r-3-y)})
   }
   p.timer=p.period;sound('shot')
  }
@@ -1053,7 +1135,7 @@ function update(dt){
   if(d<p.mag||q.pull){q.pull=true;q.x+=(p.x-q.x)*dt*180/d;q.y+=(p.y-q.y)*dt*180/d}
   return true
  })
- fx=fx.filter(q=>{q.life-=dt;if(!q.ring){if(q.beer)q.vy+=390*dt;q.x+=dt*q.vx;q.y+=dt*q.vy}return q.life>0})
+ fx=fx.filter(q=>{q.life-=dt;if(!q.ring&&!q.crack){if(q.beer)q.vy+=390*dt;q.x+=dt*q.vx;q.y+=dt*q.vy}return q.life>0})
  if(cleared&&wave===30&&duel){mode='win';stick=null;sound('win')}
  else if(cleared)resolveWave()
  else if(p.xp>=p.need)level()
@@ -1078,7 +1160,7 @@ function button(y,s,action){
  label(s,M+7,y+6,black,2)
 }
 function hud(){
- let compact=W<352
+ let compact=W<420
  box(0,0,W,26,black);box(0,24,W,1,'#654153')
  let width=compact?43:82
  pix(['.xx.xx.','xwwxxxx','xwxxxxx','xxxxxxx','.xxxxx.','..xxx..','...x...'],8,5,{x:'#ff3454',w:'#ff9991'},2)
@@ -1094,7 +1176,8 @@ function hud(){
   box(M-w/2,15,w*boss.hp/boss.max,5,boss.enraged?gold:pink)
   box(M,15,1,5,black)
   if(boss.cast&&mode==='play')castLabel(boss.cast,M,27)
- }else for(let i=0;i<10;i++)box(M-34+i*7,15,5,4,i<stage()?themes[chapter()]:'#554055')
+ }else if(stage()===10)label(duel?'BOSS INBOUND':(total-defeated)+' CREW LEFT',M,14,themes[chapter()])
+ else for(let i=0;i<10;i++)box(M-34+i*7,15,5,4,i<stage()?themes[chapter()]:'#554055')
  let sx=W-(compact?79:99)
  pix(['..xxx..','.xxxxx.','xxxxxxx','x..x..x','x..x..x','.xx.xx.','..xxx..'],sx,6,{x:white},2)
  label(kills,sx+18,9,white,1,-1)
@@ -1106,24 +1189,24 @@ function hud(){
   else for(let j of [5,10])box(x+j,8,3,8,white)
  }
  box(0,B,W,H-B,black);box(0,B,W,1,'#614158')
- let xpWidth=compact?W-118:W-145
+ let xpWidth=compact?W-137:W-154
  if(compact){
   label('LV '+p.level,9,B+10,aqua,1,-1)
-  label(p.xp+'/'+p.need,W-109,B+10,white,1,1)
+  label(p.xp+'/'+p.need,W-128,B+10,white,1,1)
   box(9,B+25,xpWidth,6,'#332a46');box(9,B+25,xpWidth*Math.min(1,p.xp/p.need),6,aqua)
-  let x=W-98,y=H-45,w=94,h=43
+  let x=W-117,y=H-55,w=113,h=53
   let on=region(x-4,y-4,w+8,h+5,dash,'Dash')
   panel(x,y,w,h,on?'#fff08a':'#ffcf48',black)
   box(x+3,y+3,w-6,h-6,'#71391f')
   box(x+7,y+7,w-14,6,'#37283a')
   box(x+7,y+7,(w-14)*clamp(1-p.cd/2.3,0,1),6,gold)
   box(x+7,y+7,(w-14)*clamp(1-p.cd/2.3,0,1),2,'#fff19a')
-  label('DASH',x+54,y+20,white,2)
-  pix(['x..x..','.x..x.','..x..x','.x..x.','x..x..'],x+12,y+22,{x:gold},2)
+  label('DASH',x+64,y+25,white,2)
+  pix(['x..x..','.x..x.','..x..x','.x..x.','x..x..'],x+22,y+27,{x:gold},2)
  }else{
   label('LV '+p.level,7,B+5,aqua,1,-1)
   box(43,B+6,xpWidth,5,'#332a46');box(43,B+6,xpWidth*Math.min(1,p.xp/p.need),5,aqua)
-  label(p.xp+'/'+p.need,W-97,B+5,white,1,-1)
+  label(p.xp+'/'+p.need,W-106,B+5,white,1,-1)
   let on=region(W-61,B-4,61,21,dash,'Dash')
   panel(W-57,B+4,49,9,on?'#604634':'#392c40')
   box(W-57,B+4,49*clamp(1-p.cd/2.3,0,1),9,gold)
@@ -1198,7 +1281,7 @@ function draw(){
   }
  }
  for(let q of shots){
-  let t=2-q.life,u=Math.min(1,t*237/Math.max(1,q.range))
+  let t=3.5-q.life,u=Math.min(1,t*237/Math.max(1,q.range))
   pitcher(q.x,q.y-4*u*(1-u)*Math.min(17,q.range*.14),q.spin*t*8)
  }
  drawPerks(true);missiles()
