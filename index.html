@@ -1264,6 +1264,7 @@ function castLabel(q,x,y){
 }
 
 // The bonus encounter stays on wave 30. The three campaign chapters keep their own crews.
+const megSpeed=2,megArea=1.5,megRadius=Math.sqrt(megArea)
 const megMoves={
  arrival:['INCOMING!',2.25,'#ffbb43'],
  gas:['BACK BLAST',1.22,'#b4f960'],
@@ -1286,38 +1287,38 @@ function startMeg(){
 }
 function beginMegMove(e,kind,beat=0){
  const [name,duration,color]=megMoves[kind]
- const time=beat?1.28:duration
+ const time=(beat?1.28:duration)/megSpeed
  const q=e.cast={kind,name,time,remain:time,color,beat,ultimate:kind==='collapse',
   x:e.x,y:e.y,a:Math.atan2(p.y-e.y,p.x-e.x)}
  const dx=Math.cos(q.a),dy=Math.sin(q.a)
  e.face=dx<0?-1:1
  if(kind==='arrival'){
-  e.x=q.x=M;e.y=q.y=(111+B)/2;q.r=66
+  e.x=q.x=M;e.y=q.y=(111+B)/2;q.r=66*megRadius
   sound('rumble');sound('boss')
  }else if(kind==='slam'){
-  q.tx=clamp(p.x,18,W-18);q.ty=clamp(p.y,111,B-4);q.r=64
+  q.tx=clamp(p.x,18,W-18);q.ty=clamp(p.y,111,B-4);q.r=64*megRadius
   sound('rumble')
  }else if(kind==='gas'){
-  q.len=205;q.half=.59;sound('select')
+  q.len=205*megRadius;q.half=.59;sound('select')
  }else if(kind==='spit'){
-  q.angles=[q.a,q.a-.33,q.a+.33]
+  q.angles=[q.a,q.a-.33,q.a+.33];q.r=13*megRadius
   sound('spit')
  }else if(kind==='charge'){
   const edgeX=dx>0?W-e.r-e.x:e.x-e.r,edgeY=dy>0?B-3-e.y:e.y-111
   q.len=Math.max(0,Math.min(edgeX/(Math.abs(dx)||1e-9),edgeY/(Math.abs(dy)||1e-9)))
-  q.r=23;q.progress=0;sound('siren')
+  q.r=23*megArea;q.progress=0;sound('siren')
  }else if(kind==='lockers'){
   const horizontal=W>B-110
   q.points=[]
   for(let i=-2;i<=2;i++){
    const x=p.x+(horizontal?78:0)*i,y=p.y+(horizontal?0:78)*i
-   if(x>=6&&x<=W-6&&y>=105&&y<=B)q.points.push({x,y,r:32})
+   if(x>=6&&x<=W-6&&y>=105&&y<=B)q.points.push({x,y,r:32*megRadius})
   }
   sound('metal')
  }else{
-  // Move the opening by at most 72 pixels. Each beat allows a walking escape.
-  q.gap=clamp(p.x+(p.x>M?-1:1)*72,48,W-48)
-  q.safe=42
+  // The room bounds the blast, so tighten the escape lane instead.
+  q.safe=42/megArea
+  q.gap=clamp(p.x+(p.x>M?-1:1)*60,48,W-48)
   sound('siren');sound(beat?'rumble':'boss')
  }
 }
@@ -1337,7 +1338,8 @@ function megImpact(e,q){
   if(hyp(dx,dy)<=q.len&&dx*Math.cos(a)+dy*Math.sin(a)>=hyp(dx,dy)*Math.cos(q.half))hurt(45,q)
   echo('gas',.85,{a,len:q.len,half:q.half});sound('gas')
  }else if(kind==='spit'){
-  for(const dir of q.angles)danger.push({x,y,vx:232*Math.cos(dir),vy:232*Math.sin(dir),r:13,kind:'spit',color,life:5,dmg:36,attack:q})
+  const speed=232*megSpeed
+  for(const dir of q.angles)danger.push({x,y,vx:speed*Math.cos(dir),vy:speed*Math.sin(dir),r:q.r,kind:'spit',color,life:5,dmg:36,attack:q})
   burst(x,y-43,color,16);sound('spit')
  }else if(kind==='lockers'){
   for(const pt of q.points){
@@ -1347,7 +1349,7 @@ function megImpact(e,q){
   }
   sound('metal');sound('crash');p.shake=.31
  }else if(kind==='charge'){
-  smash(e.x,e.y,23);sound('crash');p.shake=.29
+  smash(e.x,e.y,q.r);sound('crash');p.shake=.29
  }else if(kind==='collapse'){
   if(Math.abs(p.x-q.gap)>q.safe)hurt(55,q)
   echo('debris',.62,{gap:q.gap,safe:q.safe})
@@ -1358,8 +1360,8 @@ function megImpact(e,q){
   sound('crash');p.shake=.48
   if(q.beat<2&&p.hp){beginMegMove(e,kind,q.beat+1);return}
  }
- e.cast=null;e.last=kind;e.recover=kind==='arrival'||kind==='collapse'?.94:.52
- e.cool=e.enraged?.92:1.24
+ e.cast=null;e.last=kind;e.recover=(kind==='arrival'||kind==='collapse'?.94:.52)/megSpeed
+ e.cool=(e.enraged?.92:1.24)/megSpeed
 }
 function updateMeg(e,dt){
  e.flash-=dt
@@ -1376,7 +1378,7 @@ function updateMeg(e,dt){
   if(q.remain>0)return
   if(q.kind==='charge'){
    if(!q.progress)sound('dash')
-   q.progress=Math.min(q.len,q.progress+465*dt)
+   q.progress=Math.min(q.len,q.progress+465*megSpeed*dt)
    e.x=q.x+Math.cos(q.a)*q.progress;e.y=q.y+Math.sin(q.a)*q.progress
    if(hyp(p.x-e.x,p.y-e.y)<=q.r)hurt(39,q)
    dust(e,q.color,2)
@@ -1469,12 +1471,12 @@ const megArt={
 function drawMeg(e){
  const q=e.cast,kind=q?.kind,u=q?1-q.remain/q.time:0
  const airborne=kind==='arrival'||kind==='slam'&&u>.2
- const gas=kind==='gas'||!q&&e.last==='gas'&&e.recover>.15
+ const gas=kind==='gas'||!q&&e.last==='gas'&&e.recover>.15/megSpeed
  const back=gas&&(!q||u>.26&&u<.54)
  const charge=kind==='charge',running=charge&&u>=1
  const walking=!q&&e.recover<=0
  const step=walking?round(2.5*Math.sin(e.stride)):running?round(3*Math.sin(T*42)):0
- const crouch=kind==='slam'&&u<=.2?3:!q&&e.recover>.35&&['arrival','slam'].includes(e.last)?2:0
+ const crouch=kind==='slam'&&u<=.2?3:!q&&e.recover>.35/megSpeed&&['arrival','slam'].includes(e.last)?2:0
  let rise=0
  if(kind==='arrival')rise=(e.y+22)*(1-clamp((u-.7)/.3,0,1)**2)
  if(kind==='slam')rise=Math.min(114,e.y-38)*Math.sin(Math.PI*clamp((u-.2)/.8,0,1))
@@ -1539,7 +1541,7 @@ function drawMeg(e){
    box(e.x+(i%2?1:-1)*(21+i%4*3),y,1,8+i,i%2?white:q.color)
   }
  }
- if(kind==='spit')spitBall(e.x+face*16,e.y-54,3+round(u*9))
+ if(kind==='spit')spitBall(e.x+face*16,e.y-54,3+round(u*(q.r-3)))
  if(charge&&running){
   for(let i=1;i<=7;i++)box(e.x-Math.cos(q.a)*i*8-2,e.y-32-Math.sin(q.a)*i*8+i%3*6,6,2,i%2?white:gold)
  }
@@ -1588,7 +1590,7 @@ function drawMegFloor(e){
  }else if(kind==='spit'){
   for(const dir of q.angles){
    c.save();c.translate(x,y);c.rotate(dir)
-   box(0,-10,Math.max(W,H),20,'#17dcaa28')
+   box(0,-q.r,hyp(W,H),2*q.r,'#17dcaa28')
    for(let n=0;n<hyp(W,H);n+=14)box(n+T*72%14,-1,6,2,color)
    c.restore()
   }
