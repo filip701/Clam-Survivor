@@ -127,6 +127,33 @@ function drawBar(c,w,h){
   }
   c.restore()
 }
+function drawCharger(e){
+ const k=e.type-13,step=round(Math.sin(T*22)*3)
+ const colors={x:black,w:white,g:gold,y:'#ff942b',s:'#ffb47f',h:'#ab513a',a:themes[k],
+  b:['#9c163b','#186c99','#be302a'][k],d:['#37213b','#17304b','#773325'][k]}
+ const stamp=(x,y,rows)=>pix(rows.split('/'),x,y,colors)
+ c.save();c.translate(round(e.x),round(e.y));c.scale(e.face,1)
+ for(let side of [-1,1]){
+  const x=side*(4+step)
+  stamp(x-3,-11-Math.max(0,step*side),'xxxxxx/xddddx/xdbbdx/xddddx/xddddx/xddddx/xddddx/xddddxx/xbbbbbbx/xwwwwwwx/xxxxxxxx')
+ }
+ c.translate(e.rush?3:0,e.cast?2:0)
+ stamp(-9,-22,'...xxxxxxxxxxx../..xaabbbbaaabbx./.xaaabbbbaaaabbx/xaaabbwwbbbwaabx/xabbbwwwwbwwbbbx/xabbbbwbbwwbbbbx/xbbbdbbbbwbbdbbx/.xdddbbbbbddddx./.xbbbbbbbbbbbbx./.xddddddddddddx./.xggggggggggggx./.xxxxxxxxxxxxxx.')
+ stamp(-12,-19,'..xxxxxx./.xaaabbx./xaaabbbx./xbbbddxx./xdsshhx../.xssshx../..xxxx...')
+ stamp(5,-20,'..xxxxxxx/.xaaasssx/xaabbsshx/xbbbdhhxx/.xxxxxx..')
+ stamp(-3,-31,'..xxxxxxxx../.xhsssssssx./xhsssssssssx/xhsxxxssxxxx/xhhwwxxswwxx/.xhsssssssx./.xhhssssshx./..xhhxxxshx./...xxxxxxx..')
+ if(k===0){
+  stamp(-5,-36,'.....xxxxxx.../...xxdddbbdxx./..xdddbbbbbbdx/.xddbbbbbbbbbdx/xxaaaaaaaaaaaax/xbbbaawwaawwaax/xxxxbbbbbbbbbbx/...xxxxxxxxxxxx')
+  stamp(-9,-30,'xxaaax/xaaax./xxxx..')
+ }else if(k===1){
+  stamp(-4,-38,'..xxxxxxxxxx../.xwwwwwwwwwwx./xwwwawwwawwwwx/xwwwaaaaawwwwx/xwwwawwwawwwwx/xbbbbbbbbbbbbx/.xddddddddddxxx/..xxxxxxxxxxxxx')
+  stamp(-5,-23,'xwwx...xwwx/.xwwx.xwwx./..xwwwwwx../...xbbbx...')
+ }else{
+  stamp(-5,-37,'...xxxxxxxx..../..xbbbgggbbx.../.xbbyyyyyybbx../.xgggwwwwgggx../.xbbbggggbbbxxx/.xbyyyyyyyyyyyx/..xxxxxxxxxxxxx')
+  stamp(-6,-19,'xgggggggx/xyyyyyyyx/xgggggggx/xbbbwbbbx/xbbbwbbbx/xbbbbbbbx/xxxxxxxxx')
+ }
+ c.restore()
+}
 function crew(e){
  const t=e.type,E=t%3===0,r=e.rush>0,w=e.cast&&!r,m=mode==='play'&&!w&&!r,
  a=T*(E?8:11)+t*1.7,s=m?Math.sin(a):0,d=round(s*3),
@@ -399,6 +426,7 @@ function actor(e){
  const tile=cachedFrame(key,w,h,()=>{
   c.translate(w/2-round(e.x),h-6-round(e.y))
   if(playerSprite)player()
+  else if(e.charger)drawCharger(e)
   else if(e.type===10)finalBoss(e)
   else if(e.type===11)pirate(e)
   else if(e.type===12)rooster(e)
@@ -438,11 +466,12 @@ function fit(){
  }
  // Give the player a fresh warning when the arena changes shape.
  danger=[];fx=[];p.powers.bolts=[]
- for(let e of mob)if(e.cast||e.rush>0){
+ for(let e of mob)if(!e.charger&&(e.cast||e.rush>0)){
   if(e.cast?.ultimate)e.ultimateReady=true
   else if(!e.cast?.throwing)e.turn--
   e.cast=null;e.rush=e.wind=0;e.cool=.35
  }
+ if(mob.some(e=>e.charger))lineUp(true)
 }
 function sign(){
  function oval(y,w,h,col){
@@ -472,25 +501,27 @@ const bosses=['JEROME','SEAMUS','ERNIE']
 const themes=['#ff6670','#46e3ff','#ffb636']
 const chapter=()=>Math.floor((wave-1)/10)
 const stage=()=>1+(wave-1)%10
-let duel,entry,banner,pendingElite,bonus,defeated
+let duel,entry,banner,pendingElite,bonus,defeated,pack,healingOrbs
+const projectileScale=1.54
 const xpCost=level=>round(18+5*Math.pow(level-1,1.23))
 function enemy(type,x,y){
- const boss=type>=10,elite=!boss&&type%3===0,fast=type%3===2
+ const charger=type>=13,boss=type>=10&&!charger,elite=type<10&&type%3===0,fast=type<10&&type%3===2
  const hp=round((17+wave*1.95+wave*wave*.105)*(fast?.77:1))
- const max=boss?[6500,11500,19500][chapter()]:elite?hp*16:hp
- mob.push({type,x,y,boss,elite,max,hp:max,r:boss?17:elite?12:8,phase:rand()*6,face:x<M?1:-1,
-  cool:boss?.75:.25,throwIn:.65+rand()*1.55,flash:0,rush:0,wind:0,turn:0,recover:0})
+ const max=boss?[6500,11500,19500][chapter()]:elite?hp*16:round(hp*1.3**chapter())
+ mob.push({type,x,y,boss,elite,charger,max,hp:max,r:boss?17:elite?12:8,phase:rand()*6,face:x<M?1:-1,
+  cool:boss?.75:.25,throwIn:.5+rand()*1.25,flash:0,rush:0,wind:0,turn:0,recover:0})
 }
 function setupWave(){
  duel=false;defeated=0;entry=0;next=stage()===10?0:.4;age=0;shots=[];danger=[];fx=[]
  pendingElite=stage()>=6
+ pack=null
  left=total=11+Math.ceil(stage()*.95)+chapter()*5
  banner=1.25
 }
 function reset(){
  mode='ready';mob=[];drops=[];stick=null;wave=1;kills=elapsed=0;bonus=false
  p={x:M,y:110+(B-110)*.49,hp:100,max:100,type:0,face:1,level:1,xp:0,need:xpCost(1),speed:78,timer:0,period:.36,dmg:12,ifr:0,dash:0,cd:0,count:1,pierce:0,mag:40,burst:0,pulse:0,powers:{}}
- p.picked=new Set();p.contact=0;p.feedback=0
+ p.picked=new Set();p.contact=0;p.feedback=0;healingOrbs=0
  setupWave()
  for(let [a,b,t] of [[.12,.32,1],[.31,.18,2],[.68,.23,1],[.89,.38,2],[.23,.67,2],[.78,.74,1],[.08,.9,1],[.94,.92,2]])enemy(t,W*a,111+(B-111)*b)
  left-=mob.length;next=2
@@ -504,6 +535,76 @@ function spawn(t){
  }
  enemy(t,x,y)
 }
+function spawnPack(){
+ for(let slot=-1;slot<=1;slot++){
+  enemy(13+chapter(),0,0)
+  mob[mob.length-1].slot=slot
+ }
+ left-=3
+ lineUp(true)
+}
+// The pack shares one aim and one impact per pass, even if its center runner dies.
+function lineUp(first){
+ const horizontal=W>=B-110
+ const axis=horizontal?'x':'y',cross=horizontal?'y':'x'
+ const lo=horizontal?12:112,hi=horizontal?W-12:B-4
+ const dir=first?(p[axis]>(lo+hi)/2?1:-1):-pack.dir
+ const start=dir>0?lo:hi
+ const members=mob.filter(e=>e.charger)
+ const spacing=horizontal?37:29
+ const min=horizontal?112:12,max=horizontal?B-4:W-12
+ // Keep all survivors on the floor and at least one lane on the player.
+ const low=min-spacing*members[0].slot,high=max-spacing*members[members.length-1].slot
+ let aim=clamp(p[cross],low,high),miss=Infinity
+ for(let e of members){
+  const target=p[cross]-spacing*e.slot,offset=Math.abs(target-clamp(target,low,high))
+  if(offset<miss||offset===miss&&e.slot===0){miss=offset;aim=clamp(target,low,high)}
+ }
+ const wind=.76-.045*chapter()
+ pack={axis,cross,dir,start,length:hi-lo,aim,spacing,wind,slide:first?0:.28,progress:0,impact:{}}
+ for(let e of members){
+  e[axis]=start
+  if(first)e[cross]=aim+spacing*e.slot
+  e.origin=e[cross];e.cast=null;e.rush=0;e.face=horizontal?dir:e.x<M?1:-1
+ }
+}
+function advancePack(dt){
+ if(!pack)return
+ const runners=mob.filter(e=>e.charger&&e.hp>0)
+ if(!runners.length)return
+ const g=pack,{axis,cross,dir,start,length,aim}=g
+ if(g.slide>0){
+  g.slide=Math.max(0,g.slide-dt)
+  for(let e of runners)e[cross]=e.origin+(aim+g.spacing*e.slot-e.origin)*(1-g.slide/.28)
+  return
+ }
+ if(g.wind>0){
+  if(!g.locked){
+   g.locked=true
+   sound('select')
+   for(let e of runners){
+    let a=axis==='x'?(dir>0?0:Math.PI):dir*Math.PI/2
+    e.cast={pack:true,time:g.wind,remain:g.wind,color:themes[chapter()],rays:[],points:[],
+     lanes:[{x:e.x,y:e.y,a,len:length,r:13}]}
+   }
+  }
+  g.wind=Math.max(0,g.wind-dt)
+  for(let e of runners){
+   e.cast.remain=g.wind
+   if(!g.wind){e.cast=null;e.rush=1}
+  }
+  if(!g.wind)sound('dash')
+  return
+ }
+ g.progress=Math.min(length,g.progress+dt*(410+chapter()*38))
+ for(let e of runners){
+  e[axis]=start+dir*g.progress
+  dust(e,themes[chapter()],1)
+  if(hyp(e.x-p.x,e.y-p.y)<13)hurt(12+2*chapter(),g.impact)
+  if(g.progress===length)burst(e.x,e.y-6,themes[chapter()],10,82)
+ }
+ if(g.progress===length)lineUp(false)
+}
 function sendCrew(dt){
  if(entry>0){
   entry=Math.max(0,entry-dt)
@@ -512,6 +613,9 @@ function sendCrew(dt){
    p.cd=0;banner=.9
   }
  }else if(left&&(next-=dt)<=0){
+  if(!pack&&left<=Math.ceil(total*.75)){
+   spawnPack();next=.96-.08*chapter();return
+  }
   let base=chapter()*3
   let n=Math.min(left,stage()===10&&left===total?5:wave===1?1:stage()>6?3:2)
   for(let i=0;i<n;i++){
@@ -734,7 +838,7 @@ function cast(e,a,throwing=false,follow=false){
  const ultimate=follow||!!e.ultimateReady
  const name=follow?(e.type===10?'AFTERSHOCK':'SUNFALL'):throwing?'TOSS':ultimate?ultimates[chapter()]:moves[e.type][e.turn++%moves[e.type].length]
  const color=themes[chapter()]
- const time=throwing?.58:follow?1.18:ultimate?1.65:e.elite?1.1:(e.enraged?.89:1)-chapter()*.055
+ const time=throwing?.46:follow?1.18:ultimate?1.65:e.elite?.96:(e.enraged?.89:1)-chapter()*.055
  const q={name,color,throwing,ultimate,follow,remain:time,time,x:e.x,y:e.y,a,points:[],lanes:[],rays:[]}
  e.ultimateReady=false
  const spot=(x,y,r)=>q.points.push({x,y,r})
@@ -823,7 +927,7 @@ function fire(e,q){
  let {x,y,color,name}=q
  let dmg=q.ultimate?37+chapter()*2:q.throwing?(e.elite?16:10)+chapter():e.elite?18:23+chapter()*2
  function missile(x,y,a,s,kind,r,wait=0){
-  s*=1.28
+  s*=projectileScale
   danger.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,kind,r,color,dmg,life:6,wait,attack:q})
   if(!q.ultimate)burst(x,y,color,8,55)
  }
@@ -849,10 +953,10 @@ function fire(e,q){
  }else if(name==='ANCHOR PINCH'||name==='QUILL CAGE'){
   for(let l of q.lanes){
    missile(l.x,l.y,l.a,151,name==='ANCHOR PINCH'?'anchor':'feather',l.r)
-   danger[danger.length-1].life=l.len/(151*1.28)+.04
+   danger[danger.length-1].life=l.len/(151*projectileScale)+.04
   }
  }else if(name==='CHARGE'||name==='RUSH'||name==='SPUR KICK'){
-  e.impact=q;e.rushSpeed=e.type===12?355:278
+  e.impact=q;e.rushSpeed=e.type===12?426:334
   e.rush=q.lanes[0].len/e.rushSpeed
  }else if(name==='HOT ORDERS'){
   const target=q.points[0]
@@ -860,7 +964,7 @@ function fire(e,q){
   if(hyp(p.x-target.x,p.y-target.y)<target.r)hurt(dmg,q)
   for(let l of q.lanes){
    missile(l.x,l.y,l.a,125,'fries',l.r)
-   danger[danger.length-1].life=l.len/(125*1.28)
+   danger[danger.length-1].life=l.len/(125*projectileScale)
   }
  }else if(name==='BROADSIDE'){
   for(let l of q.lanes)missile(l.x,l.y,l.a,150,'barrel',l.r)
@@ -886,13 +990,14 @@ function fire(e,q){
 }
 function tryThrow(e,a,d,dt){
  if(e.boss||(e.throwIn-=dt)>0)return false
- e.throwIn=1.6+rand()*1.8
+ e.throwIn=1.32+rand()*1.48
  if(d<42||d>265||rand()>(e.elite?.65:.26+chapter()*.05))return false
  if(mob.filter(f=>f.cast?.throwing).length>=3)return false
  cast(e,a,true)
  return true
 }
 function chase(e,dt){
+ if(e.charger){e.flash-=dt;return}
  let d=hyp(e.x-p.x,e.y-p.y),a=Math.atan2(p.y-e.y,p.x-e.x)
  let fast=e.type%3===2
  let s=(e.boss?45+chapter()*7:e.elite?32:fast?39:26)+chapter()*5+stage()*.75
@@ -1081,6 +1186,14 @@ function missiles(){
 function drawFoe(e){
  let q=e.cast,u=q?1-q.remain/q.time:0
  c.save()
+ if(e.charger&&e.rush){
+  c.save();c.translate(e.x,e.y-14);c.rotate(pack.axis==='x'?(pack.dir>0?0:Math.PI):pack.dir*Math.PI/2)
+  for(let i=-1;i<=1;i++){
+   let len=Math.min(pack.progress,29+round(7*Math.sin(i*3+T*28)))
+   box(-len,i*6,len,2,themes[chapter()]);box(-len,i*6,Math.min(6,len),1,white)
+  }
+  c.restore()
+ }
  if(q){
   for(let i=0;i<13;i++){
    let angle=i*6.28/13+T*5,r=(e.boss?39:27)*(1-u*.6)
@@ -1108,7 +1221,7 @@ function drawFoe(e){
   let x=clamp(e.x+e.face*12,10,W-10),y=e.y-(e.elite?51:44)
   token(q.kind,x,y,-.7+u,2)
   box(x-8,y-13,16,2,black);box(x-8,y-13,16*u,2,q.color)
- }else if(q&&!e.boss)castLabel(q,clamp(e.x,44,W-44),Math.max(28,e.y-59))
+ }else if(q&&!e.boss&&!e.charger)castLabel(q,clamp(e.x,44,W-44),Math.max(28,e.y-59))
 }
 function castLabel(q,x,y){
  if(q.ultimate){
@@ -1178,7 +1291,9 @@ function hit(e,d){
  if(e.hp<=0){
   if(!e.boss)defeated++
   kills++;sound('kill');dust(e,gold,10)
-  drops.push({x:clamp(e.x,9,W-9),y:clamp(e.y,112,B-6),heal:rand()<.045})
+  const heal=healingOrbs<12&&rand()<.02
+  if(heal)healingOrbs++
+  drops.push({x:clamp(e.x,9,W-9),y:clamp(e.y,112,B-6),heal})
  }else sound('hit')
 }
 function hurt(d,attack){
@@ -1249,6 +1364,7 @@ function update(dt){
  }
  shots=shots.filter(q=>q.life>0)
  mob=mob.filter(e=>e.hp>0)
+ advancePack(dt)
  for(let e of mob)chase(e,dt)
  if(!mob.length&&!left)danger=[]
  else danger=danger.filter(q=>hazard(q,dt))

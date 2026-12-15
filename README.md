@@ -14,6 +14,10 @@ Pick upgrades with 1, 2, 3 or a tap. Winning the first two boss fights grants a 
 
 Watch for the dotted lines before a throw. Mini-bosses throw three projectiles at a time. On waves 10, 20 and 30, the crew counter must reach zero before the boss appears.
 
+Three chargers join each wave. Step out of their marked lanes before they rush across the bar. Surviving runners regroup against the far wall and aim again.
+
+Regular enemies and chargers gain 30% more HP after each boss. Healing orbs have a 2% drop chance and restore 15 HP each, with a maximum of 12 orbs per run.
+
 Once you take a power-up, it has half its original selection weight for the rest of that run. A second pick keeps the same reduced weight.
 
 Each boss uses an ultimate at half health. Move diagonally out of Jerome's cross, then move horizontally or vertically out of the second strike. Take the clear channel through Seamus's wave. Against Ernie, slip between the feathers and leave the marked landing zones before Sunfall.
