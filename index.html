@@ -1299,7 +1299,8 @@ function castLabel(q,x,y){
 }
 
 // The bonus encounter stays on wave 30. The three campaign chapters keep their own crews.
-const megSpeed=1.5,megArea=1.5,megRadius=Math.sqrt(megArea)
+const megSpeed=1.95,megArea=1.5,megRadius=Math.sqrt(megArea)
+const megTempo=kind=>kind==='arrival'?1.5:megSpeed
 const megMoves={
  arrival:['INCOMING!',2.25,'#ffbb43'],
  gas:['BACK BLAST',1.22,'#b4f960'],
@@ -1316,13 +1317,13 @@ function startMeg(){
  p.cd=p.contact=0
  const max=bossHP[2]*2
  meg={type:16,boss:true,hp:max,max,r:17,x:M,y:(111+B)/2,face:1,flash:0,turn:0,
-  cool:0,recover:0,orbIn:2+rand()*1.5,echoes:[],stride:0}
+  cool:0,recover:0,orbIn:4+rand()*3,echoes:[],stride:0}
  mob=[meg]
  beginMegMove(meg,'arrival')
 }
 function beginMegMove(e,kind,beat=0){
  const [name,duration,color]=megMoves[kind]
- const time=(beat?1.28:duration)/megSpeed
+ const time=(beat?1.28:duration)/megTempo(kind)
  const q=e.cast={kind,name,time,remain:time,color,beat,ultimate:kind==='collapse',
   x:e.x,y:e.y,a:Math.atan2(p.y-e.y,p.x-e.x)}
  const dx=Math.cos(q.a),dy=Math.sin(q.a)
@@ -1395,8 +1396,8 @@ function megImpact(e,q){
   sound('crash');p.shake=.48
   if(q.beat<2&&p.hp){beginMegMove(e,kind,q.beat+1);return}
  }
- e.cast=null;e.last=kind;e.recover=(kind==='arrival'||kind==='collapse'?.94:.52)/megSpeed
- e.cool=(e.enraged?.92:1.24)/megSpeed
+ e.cast=null;e.last=kind;e.recover=(kind==='arrival'||kind==='collapse'?.94:.52)/megTempo(kind)
+ e.cool=(e.enraged?.92:1.24)/megTempo(kind)
 }
 function updateMeg(e,dt){
  e.flash-=dt
@@ -1434,7 +1435,7 @@ function updateMeg(e,dt){
  e.y=clamp(e.y+Math.sin(a)*step,111,B-3)
  if(d<22&&p.contact<=0)hurt(26)
  if(step>0&&(e.orbIn-=dt)<=0){
-  e.orbIn=3.7+rand()*2.8
+  e.orbIn=7.4+rand()*5.6
   if(drops.length<2){
    drops.push({x:clamp(p.x+(rand()-.5)*196,14,W-14),y:clamp(p.y+(rand()-.5)*196,124,B-12),heal:true,heart:true,fall:1})
    sound('select')
@@ -1511,7 +1512,7 @@ function drawMeg(e){
  const charge=kind==='charge',running=charge&&u>=1
  const walking=!q&&e.recover<=0
  const step=walking?round(2.5*Math.sin(e.stride)):running?round(3*Math.sin(T*42)):0
- const crouch=kind==='slam'&&u<=.2?3:!q&&e.recover>.35/megSpeed&&['arrival','slam'].includes(e.last)?2:0
+ const crouch=kind==='slam'&&u<=.2?3:!q&&e.recover>.35/megTempo(e.last)&&['arrival','slam'].includes(e.last)?2:0
  let rise=0
  if(kind==='arrival')rise=(e.y+22)*(1-clamp((u-.7)/.3,0,1)**2)
  if(kind==='slam')rise=Math.min(114,e.y-38)*Math.sin(Math.PI*clamp((u-.2)/.8,0,1))
