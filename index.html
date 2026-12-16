@@ -556,6 +556,9 @@ const bosses=['JEROME','SEAMUS','ERNIE','MEG']
 const themes=['#ff6670','#46e3ff','#ffb636','#ff81bc']
 const chapter=()=>Math.floor((wave-1)/10)
 const stage=()=>1+(wave-1)%10
+// Campaign NPCs accelerate by chapter. Boss pursuit speed stays on its own tuning.
+const npcSpeedScale=()=>chapter()===0?1.125:1.2
+const npcDamageScale=1.2
 let duel,entry,banner,pendingElite,bonus,defeated,pack,healingOrbs,practice,meg
 const bossHP=[6500,11500,15600]
 let practiceClicks=0
@@ -658,11 +661,11 @@ function advancePack(dt){
   if(!g.wind)sound('dash')
   return
  }
- g.progress=Math.min(length,g.progress+dt*(410+chapter()*38))
+ g.progress=Math.min(length,g.progress+dt*(410+chapter()*38)*npcSpeedScale())
  for(let e of runners){
   e[axis]=start+dir*g.progress
   dust(e,themes[chapter()],1)
-  if(hyp(e.x-p.x,e.y-p.y)<13)hurt(12+2*chapter(),g.impact)
+  if(hyp(e.x-p.x,e.y-p.y)<13)hurt(Math.round((12+2*chapter())*npcDamageScale),g.impact)
   if(g.progress===length)burst(e.x,e.y-6,themes[chapter()],10,82)
  }
  if(g.progress===length)lineUp(false)
@@ -980,7 +983,9 @@ function cast(e,a,throwing=false,follow=false){
 }
 function fire(e,q){
  let {x,y,color,name}=q
- let dmg=q.ultimate?37+chapter()*2:q.throwing?(e.elite?16:10)+chapter():e.elite?18:23+chapter()*2
+ const damageScale=e.boss?1:npcDamageScale
+ const baseDmg=q.ultimate?37+chapter()*2:q.throwing?(e.elite?16:10)+chapter():e.elite?18:23+chapter()*2
+ let dmg=Math.round(baseDmg*damageScale)
  function missile(x,y,a,s,kind,r,wait=0){
   s*=projectileScale
   danger.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,kind,r,color,dmg,life:6,wait,attack:q})
@@ -1011,7 +1016,7 @@ function fire(e,q){
    danger[danger.length-1].life=l.len/(151*projectileScale)+.04
   }
  }else if(name==='CHARGE'||name==='RUSH'||name==='SPUR KICK'){
-  e.impact=q;e.rushSpeed=334
+  e.impact=q;e.rushSpeed=334*(e.boss?1:npcSpeedScale())
   e.rush=q.lanes[0].len/e.rushSpeed
  }else if(name==='HOT ORDERS'){
   const target=q.points[0]
@@ -1030,7 +1035,7 @@ function fire(e,q){
  }else for(let s of q.points){
   if(name==='DIVING PECK'){e.x=s.x;e.y=s.y}
   burst(s.x,s.y,color,32,140)
-  if(hyp(p.x-s.x,p.y-s.y)<s.r)hurt(dmg+6,q)
+  if(hyp(p.x-s.x,p.y-s.y)<s.r)hurt(Math.round((baseDmg+6)*damageScale),q)
   if(name==='MAELSTROM'||name==='EGG STORM'){
    for(let i=0;i<6;i++)missile(s.x,s.y,Math.PI*i/3,68,name==='MAELSTROM'?'swirl':'shell',6)
   }
@@ -1057,6 +1062,7 @@ function chase(e,dt){
  let d=hyp(e.x-p.x,e.y-p.y),a=Math.atan2(p.y-e.y,p.x-e.x)
  let fast=e.type%3===2
  let s=(e.boss?45+e.pace*12:(e.elite?32:fast?39:26)+chapter()*5)+stage()*.75
+ if(!e.boss)s*=npcSpeedScale()
  e.flash-=dt
  if(e.boss&&!e.enraged&&e.hp<=e.max/2){e.enraged=true;burst(e.x,e.y-18,gold,35)}
  let rushing=e.rush>0
@@ -1088,8 +1094,8 @@ function chase(e,dt){
  }
  e.x=clamp(e.x,e.r,W-e.r);e.y=clamp(e.y,111,B-3)
  if((rushing||!e.cast&&e.recover<=0)&&hyp(e.x-p.x,e.y-p.y)<e.r+5){
-  if(rushing)hurt(e.boss?28:20,e.impact)
-  else if(p.contact<=0)hurt(e.boss?23:e.elite?16:10+chapter())
+  if(rushing)hurt(Math.round((e.boss?28:20)*(e.boss?1:npcDamageScale)),e.impact)
+  else if(p.contact<=0)hurt(Math.round((e.boss?23:e.elite?16:10+chapter())*(e.boss?1:npcDamageScale)))
  }
 }
 function hazard(q,dt){
