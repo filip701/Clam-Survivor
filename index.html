@@ -1094,6 +1094,7 @@ function chase(e,dt){
 }
 function hazard(q,dt){
  if(q.attack?.spent)return false
+ if(q.range!=null&&q.travelled>=q.range)return false
  if(q.wait>0){q.wait-=dt;return true}
  q.life-=dt
  if(q.life<=0)return false
@@ -1103,14 +1104,19 @@ function hazard(q,dt){
   return q.ring<q.stop
  }
  // Sweep each step against the player's torso. Ground waves stay at foot height.
- const dx=q.vx*dt,dy=q.vy*dt
+ let dx=q.vx*dt,dy=q.vy*dt
+ if(q.range!=null){
+  const length=hyp(dx,dy),remaining=Math.max(0,q.range-q.travelled)
+  if(length>remaining&&length){dx*=remaining/length;dy*=remaining/length}
+ }
  const t=clamp(((p.x-q.x)*dx+(p.y-q.y)*dy)/(dx*dx+dy*dy||1),0,1)
  const x=q.x+t*dx,y=q.y+t*dy
  q.x+=dx;q.y+=dy
+ if(q.range!=null)q.travelled+=hyp(dx,dy)
  if(hyp(x-p.x,Math.max(0,Math.abs(y-p.y)-(q.attack?.gap?0:9)))<q.r+8){
   hurt(q.dmg,q.attack);burst(x,y-19,q.color,7);return false
  }
- return q.x>-14&&q.x<W+14&&q.y>93&&q.y<B+14
+ return (q.range==null||q.travelled<q.range)&&q.x>-14&&q.x<W+14&&q.y>93&&q.y<B+14
 }
 
 const icons={
@@ -1301,6 +1307,7 @@ function castLabel(q,x,y){
 // The bonus encounter stays on wave 30. The three campaign chapters keep their own crews.
 const megSpeed=1.75,megArea=1.5,megRadius=Math.sqrt(megArea)
 const megTempo=kind=>kind==='arrival'?1.5:megSpeed
+const megConeScale=.85,megRangeScale=.9
 const megMoves={
  arrival:['INCOMING!',2.25,'#ffbb43'],
  gas:['BACK BLAST',1.22,'#b4f960'],
@@ -1335,9 +1342,9 @@ function beginMegMove(e,kind,beat=0){
   q.tx=clamp(p.x,18,W-18);q.ty=clamp(p.y,111,B-4);q.r=64*megRadius
   sound('rumble')
  }else if(kind==='gas'){
-  q.len=205*megRadius;q.half=.59;sound('select')
+  q.len=205*megRadius*megRangeScale;q.half=.59*megConeScale;sound('select')
  }else if(kind==='spit'){
-  q.angles=[q.a,q.a-.33,q.a+.33];q.r=13*megRadius
+  q.angles=[q.a,q.a-.33*megConeScale,q.a+.33*megConeScale];q.r=13*megRadius
   sound('spit')
  }else if(kind==='charge'){
   const edgeX=dx>0?W-e.r-e.x:e.x-e.r,edgeY=dy>0?B-3-e.y:e.y-111
@@ -1375,7 +1382,12 @@ function megImpact(e,q){
   echo('gas',.85,{a,len:q.len,half:q.half});sound('gas')
  }else if(kind==='spit'){
   const speed=232*megSpeed
-  for(const dir of q.angles)danger.push({x,y,vx:speed*Math.cos(dir),vy:speed*Math.sin(dir),r:q.r,kind:'spit',color,life:5,dmg:36,attack:q})
+  for(const dir of q.angles){
+   const vx=speed*Math.cos(dir),vy=speed*Math.sin(dir),distances=[]
+   if(vx>0)distances.push((W+14-x)*speed/vx);else if(vx<0)distances.push((-14-x)*speed/vx)
+   if(vy>0)distances.push((B+14-y)*speed/vy);else if(vy<0)distances.push((93-y)*speed/vy)
+   danger.push({x,y,vx,vy,range:Math.min(...distances)*megRangeScale,travelled:0,r:q.r,kind:'spit',color,life:5,dmg:36,attack:q})
+  }
   burst(x,y-43,color,16);sound('spit')
  }else if(kind==='lockers'){
   for(const pt of q.points){
